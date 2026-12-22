@@ -18,6 +18,10 @@ FROM nginx/nginx-unprivileged:1.30-alpine-slim
 LABEL org.opencontainers.image.title="sidoine-jacques" \
       org.opencontainers.image.source="https://github.com/jovence/sidoine-jacques"
 
+# Security fixes published since the base image was built.
+USER root
+RUN apk upgrade --no-cache
+
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 
