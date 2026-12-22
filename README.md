@@ -23,6 +23,17 @@ React 19, Vite, Motion. French and English.
 3. In `index.html`, make the `og:image` address absolute so WhatsApp shows the preview.
 4. Replace `public/melodie.mp3` with the couple's song, if they hold the right to use it.
 
+## Docker
+
+    docker compose up --build     # http://localhost:8080
+
+Or without compose:
+
+    docker build -t sidoine-jacques .
+    docker run --rm -p 8080:8080 --read-only --tmpfs /tmp --cap-drop ALL sidoine-jacques
+
+The image holds nginx and the built files only. It runs as user 101, listens on 8080 and answers `ok` on `/healthz`. It works with a read-only filesystem as long as `/tmp` is writable. `VITE_API_URL` is a build argument, so changing it means building the image again.
+
 ## Tests and pipeline
 
     npm run build && npm test
