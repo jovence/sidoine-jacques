@@ -1,0 +1,32 @@
+name: Docker check
+on: { push: { branches: [docker-check] } }
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          set -eux
+          docker build --check .
+          docker compose build
+          docker compose up -d
+          sleep 4
+          docker compose ps -a; docker compose logs
+          docker images; docker history sidoine-jacques:local
+          docker save sidoine-jacques:local | gzip | wc -c
+          docker exec $(docker compose ps -q web) sh -c 'id; nginx -v; ls -la /usr/share/nginx/html; which node npm || echo no-node; touch /x 2>&1 || true'
+          for u in / /healthz /photos/hero.webp /nope /assets/nope.js; do echo "== $u"; curl -sI localhost:8080$u; done
+          js=$(curl -s localhost:8080/ | grep -o 'assets/index[^"]*js'); curl -sI -H 'Accept-Encoding: gzip' localhost:8080/$js; curl -s -H 'Accept-Encoding: gzip' localhost:8080/$js | wc -c
+          curl -s -o /dev/null -w '%{http_code}\n' -r 0-99 localhost:8080/melodie.mp3
+      - run: |
+          npm ci
+          docker run -d --name t -p 4173:8080 --read-only --tmpfs /tmp --cap-drop ALL sidoine-jacques:local
+          sleep 2
+          CI= CHROME_PATH=$(which google-chrome) npx playwright test
+          sleep 30; docker inspect -f '{{.State.Health.Status}}' t
+          s=$(date +%s%N); docker stop t; echo "stop ms $(( ($(date +%s%N)-s)/1000000 ))"
+      - run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock ghcr.io/aquasecurity/trivy:latest image --quiet --severity HIGH,CRITICAL sidoine-jacques:local || true
