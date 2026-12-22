@@ -140,7 +140,6 @@ deploy:gitops:
   rules:
     - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
     - if: "$CI_COMMIT_TAG"
-      when: manual
     - when: never
   variables:
     GITOPS_REPOSITORY_SSH: git@gitlab.com:helonyxe/helonyxe-gitops.git
@@ -189,19 +188,3 @@ deploy:gitops:
   after_script:
     - rm -rf "$CI_PROJECT_DIR/gitops"
     - rm -f ~/.ssh/gitops_deploy_key
-
-# Press play on this job to update the preview on GitLab Pages.
-pages:
-  stage: deploy
-  needs: [build, browser-tests]
-  interruptible: false
-  script:
-    - rm -rf public
-    - mv dist public
-  artifacts:
-    paths: [public]
-  environment:
-    name: preview
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: manual
