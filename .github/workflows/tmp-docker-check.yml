@@ -23,10 +23,10 @@ jobs:
           curl -s -o /dev/null -w '%{http_code}\n' -r 0-99 localhost:8080/melodie.mp3
       - run: |
           npm ci
-          docker run -d --name t -p 4173:8080 --read-only --tmpfs /tmp --cap-drop ALL sidoine-jacques:local
+          docker run -d --name wedding -p 4173:8080 --read-only --tmpfs /tmp --cap-drop ALL sidoine-jacques:local
           sleep 2
           CI= CHROME_PATH=$(which google-chrome) npx playwright test
-          sleep 30; docker inspect -f '{{.State.Health.Status}}' t
-          s=$(date +%s%N); docker stop t; echo "stop ms $(( ($(date +%s%N)-s)/1000000 ))"
+          sleep 30; docker inspect -f '{{.State.Health.Status}}' wedding
+          s=$(date +%s%N); docker stop wedding; echo "stop ms $(( ($(date +%s%N)-s)/1000000 ))"
       - run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock ghcr.io/aquasecurity/trivy:latest image --quiet --severity HIGH,CRITICAL sidoine-jacques:local || true
