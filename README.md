@@ -1,0 +1,32 @@
+# Sidoine & Jacques, 16 janvier 2027
+
+React 19, Vite, Motion. French and English.
+
+    npm install
+    npm run dev      # development
+    npm run build    # production files in dist/
+
+| File | What it holds |
+| --- | --- |
+| `src/content.js` | Every fact: times, venues, Mobile Money numbers, contacts, reply deadline, gallery, music. A value left at `null` shows as "à confirmer". |
+| `src/i18n.js` | All texts, in both languages |
+| `src/sections.jsx` | The sections, in page order |
+| `src/chrome.jsx` | Opening cover, menu, music button |
+| `src/ui.jsx` | Shared pieces: titles, lit text, ribbon, seal, flower |
+| `src/styles.css` | Colours, type and layout. The palette is in the first lines. |
+| `src/api.js` | Sending answers |
+
+## Before going live
+
+1. Fill in `src/content.js`.
+2. Set `VITE_API_URL`. The server receives `POST /rsvp` (name, phone, attending, ceremonies, guests, message, lang) and `POST /words-out` (name, message), and answers in JSON. Use the phone number as the unique key so that a second answer replaces the first. The guestbook also needs a route that lists the messages, which the page does not read yet.
+3. In `index.html`, make the `og:image` address absolute so WhatsApp shows the preview.
+4. Replace `public/melodie.mp3` with the couple's song, if they hold the right to use it.
+
+## Tests and pipeline
+
+    npm run build && npm test
+
+`.gitlab-ci.yml` builds the site, checks its packages for known security problems and tests it in a real browser, on desktop and phone sizes. On `main`, press play on the `pages` job to update GitLab Pages.
+
+`.github/workflows/mirror-to-gitlab.yml` copies each push on GitHub to GitLab. In the GitHub project, under Settings, Secrets and variables, Actions, add the variable `GITLAB_REPO` (`my-name/sidoine-jacques`) and the secret `GITLAB_TOKEN` (a GitLab token with the `write_repository` scope).

@@ -1,0 +1,51 @@
+import { expect, test } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  page.errors = [];
+  page.on('pageerror', (e) => page.errors.push(e.message));
+  await page.goto('/');
+  await page.locator('.cover button').click();
+  await expect(page.locator('.cover')).toHaveCount(0);
+});
+
+test.afterEach(async ({ page }) => { expect(page.errors).toEqual([]); });
+
+test('shows the couple and the date, with no sideways scroll', async ({ page }) => {
+  await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('Sidoine Vania et Jacques Romuald');
+  await expect(page.locator('.hero-date')).toContainText('16');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test('every photo and the melody load', async ({ page, request }) => {
+  const files = await page.evaluate(() => [...document.querySelectorAll('img, audio')].map((e) => e.src));
+  expect(files.length).toBeGreaterThan(8);
+  for (const f of new Set(files)) expect((await request.get(f)).status(), f).toBe(200);
+});
+
+test('the reply form refuses gaps, then accepts an answer', async ({ page }) => {
+  await page.locator('.panel button[type=submit], .panel .wide').click();
+  await expect(page.locator('.panel .err')).toHaveCount(3);
+  await page.fill('#r-name', 'Marie Ngono');
+  await page.fill('#r-tel', '699 12 34 56');
+  await page.check('#r-yes');
+  await page.uncheck('#r-civil');
+  await page.locator('.panel .wide').click();
+  await expect(page.locator('.done')).toContainText('Marie');
+  await expect(page.locator('.done')).not.toContainText('Mariage civil');
+});
+
+test('the gallery viewer opens, moves and closes', async ({ page }) => {
+  await page.locator('.shot').first().click();
+  const box = page.locator('.light-box');
+  await expect(box).toContainText('1 / 8');
+  await page.keyboard.press('ArrowRight');
+  await expect(box).toContainText('2 / 8');
+  await page.keyboard.press('Escape');
+  await expect(box).toHaveCount(0);
+});
+
+test('switches to English', async ({ page }) => {
+  await page.locator('.lang').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('#rsvp h2')).toHaveAccessibleName('Will you join us?');
+});

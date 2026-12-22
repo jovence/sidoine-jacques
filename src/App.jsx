@@ -1,0 +1,42 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, MotionConfig } from 'motion/react';
+import { wedding } from './content.js';
+import { Lang } from './ui.jsx';
+import { load, save } from './api.js';
+import { Cover, MusicButton, Nav } from './chrome.jsx';
+import { Book, Countdown, Dress, Faq, Footer, Gallery, Gifts, Hero, Invitation, Places, Programme, Rsvp } from './sections.jsx';
+
+export default function App() {
+  const [lang, setLang] = useState(() => load('lang', 'fr'));
+  const [opened, setOpened] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const audio = useRef(null);
+
+  useEffect(() => { document.documentElement.lang = lang; save('lang', lang); }, [lang]);
+  useEffect(() => { document.documentElement.classList.toggle('lock', !opened); }, [opened]);
+
+  const play = useCallback(() => {
+    const a = audio.current;
+    if (!a) return;
+    a.volume = 0.55;
+    a.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+  }, []);
+  const toggle = () => { if (playing) { audio.current.pause(); setPlaying(false); } else play(); };
+
+  return (
+    <Lang.Provider value={lang}>
+      <MotionConfig reducedMotion="user">
+        <AnimatePresence>{!opened && <Cover key="cover" onOpen={() => { setOpened(true); play(); }} />}</AnimatePresence>
+        <div inert={!opened}>
+          <Nav onLang={() => setLang(lang === 'fr' ? 'en' : 'fr')} />
+          <main id="top">
+            <Hero opened={opened} />
+            <Invitation /><Countdown /><Programme /><Places /><Dress /><Gallery /><Rsvp /><Gifts /><Book /><Faq />
+          </main>
+          <Footer />
+          {wedding.music && <><audio ref={audio} src={wedding.music} loop preload="auto" /><MusicButton playing={playing} onToggle={toggle} /></>}
+        </div>
+      </MotionConfig>
+    </Lang.Provider>
+  );
+}
