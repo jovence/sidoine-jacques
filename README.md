@@ -10,11 +10,9 @@ React 19, Vite, Motion. French and English.
 | --- | --- |
 | `src/content.js` | Every fact: times, venues, Mobile Money numbers, contacts, reply deadline, gallery, music. A value left at `null` shows as "à confirmer". |
 | `src/i18n.js` | All texts, in both languages |
-| `src/story.jsx` | Hero, invitation, the big 16, the day's three skies, dress code, questions, footer |
-| `src/gallery.jsx` | Photo columns and full-screen viewer |
-| `src/guests.jsx` | Reply form with its live pass, gifts, guestbook |
-| `src/chrome.jsx` | The sun that opens the invitation, top bar, dock |
-| `src/ui.jsx` | Shared pieces: titles, scroll-lit sentence, waves |
+| `src/sections.jsx` | The sections, in page order |
+| `src/chrome.jsx` | Opening cover, top bar, bottom navbar with the music button |
+| `src/ui.jsx` | Shared pieces: titles, lit text, ribbon, seal, flower |
 | `src/styles.css` | Colours, type and layout. The palette is in the first lines. |
 | `src/api.js` | Sending answers |
 

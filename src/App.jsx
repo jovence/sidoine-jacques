@@ -4,9 +4,7 @@ import { wedding } from './content.js';
 import { Lang } from './ui.jsx';
 import { load, save } from './api.js';
 import { Cover, Dock, TopBar } from './chrome.jsx';
-import { BigDay, Dress, Faq, Footer, Hero, Invitation, Programme } from './story.jsx';
-import { Gallery } from './gallery.jsx';
-import { Book, Gifts, Rsvp } from './guests.jsx';
+import { Book, Countdown, Dress, Faq, Footer, Gallery, Gifts, Hero, Invitation, Places, Programme, Rsvp } from './sections.jsx';
 
 export default function App() {
   const [lang, setLang] = useState(() => load('lang', 'fr'));
@@ -32,11 +30,12 @@ export default function App() {
         <div inert={!opened}>
           <TopBar onLang={() => setLang(lang === 'fr' ? 'en' : 'fr')} />
           <main id="top">
-            <Hero opened={opened} /><Invitation /><BigDay /><Programme /><Dress /><Gallery /><Rsvp /><Gifts /><Book /><Faq />
+            <Hero opened={opened} />
+            <Invitation /><Countdown /><Programme /><Places /><Dress /><Gallery /><Rsvp /><Gifts /><Book /><Faq />
           </main>
           <Footer />
-          {wedding.music && <audio ref={audio} src={wedding.music} loop preload="auto" />}
           <Dock playing={playing} onMusic={wedding.music ? toggle : null} />
+          {wedding.music && <audio ref={audio} src={wedding.music} loop preload="auto" />}
         </div>
       </MotionConfig>
     </Lang.Provider>

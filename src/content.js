@@ -14,16 +14,14 @@ export const wedding = {
     { id: 'orange', label: 'Orange Money', number: null, name: null },
   ],
   contacts: [], // { name: '...', phone: '6XXXXXXXX' }
-  // Three columns on a computer, two on a phone. "tall" sets the shape of the photo.
   gallery: [
-    { src: 'heart-blue', tall: 1.4, fr: 'Un cœur devant les chutes', en: 'A heart by the falls' },
-    { src: 'carry', tall: 0.8, fr: 'Portée par l’amour', en: 'Swept off her feet' },
-    { src: 'point', tall: 1.3, fr: 'Regarder dans la même direction', en: 'Looking the same way' },
-    { src: 'kribi-look', tall: 0.8, fr: 'Une noix de coco pour deux', en: 'One coconut for two' },
-    { src: 'river-stand', tall: 1.4, fr: 'Les pieds dans l’eau', en: 'Feet in the water' },
-    { src: 'coconut', tall: 1.05, fr: 'À la vôtre', en: 'Cheers' },
-    { src: 'heart-mono', tall: 1.2, fr: 'Rien que nous', en: 'Just the two of us' },
-    { src: 'river-smile', tall: 1.3, fr: 'Sous le même soleil', en: 'Under the same sun' },
-    { src: 'walk', tall: 1.35, fr: 'Et nous voilà partis', en: 'And off we go' },
+    { src: 'heart-blue', pos: '50% 40%', fr: 'Un cœur devant les chutes', en: 'A heart by the falls' },
+    { src: 'kribi-look', pos: '45% 50%', fr: 'Une noix de coco pour deux', en: 'One coconut for two' },
+    { src: 'river-stand', pos: '50% 30%', fr: 'Les pieds dans l’eau', en: 'Feet in the water' },
+    { src: 'carry', pos: '60% 50%', fr: 'Portée par l’amour', en: 'Swept off her feet' },
+    { src: 'point', pos: '50% 60%', fr: 'Regarder dans la même direction', en: 'Looking the same way' },
+    { src: 'coconut', pos: '50% 60%', fr: 'À la vôtre', en: 'Cheers' },
+    { src: 'heart-mono', pos: '40% 50%', fr: 'Rien que nous', en: 'Just the two of us' },
+    { src: 'walk', pos: '60% 60%', fr: 'Et nous voilà partis', en: 'And off we go' },
   ],
 };
