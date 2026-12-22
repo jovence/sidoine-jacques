@@ -1,5 +1,11 @@
-# build -> test in a real browser -> put the preview on GitLab Pages (by hand)
-stages: [build, test, deploy]
+# build -> test in a real browser -> build OCI image (Kaniko) -> bump digest in helonyxe-gitops
+#
+# Required GitLab CI/CD variables (Masked + Protected):
+#   GITOPS_DEPLOY_KEY_B64   base64-encoded SSH private key with write access to helonyxe/helonyxe-gitops
+#
+# Optional build-time variable:
+#   VITE_API_URL            backend URL for RSVP and guestbook (empty = preview/localStorage mode)
+stages: [build, test, package, deploy]
 
 # One pipeline per change: merge requests, main and tags.
 workflow:
@@ -17,6 +23,10 @@ default:
     key:
       files: [package-lock.json]
     paths: [.npm/]
+
+variables:
+  IMAGE: $CI_REGISTRY_IMAGE
+  KANIKO_CACHE_REPO: "$CI_REGISTRY_IMAGE/kaniko-cache"
 
 build:
   stage: build
@@ -49,7 +59,138 @@ browser-tests:
       junit: test-results/junit.xml
     expire_in: 1 week
 
-# Press play on this job to update the site on GitLab Pages.
+# Rootless OCI build with Kaniko (works identically on GitLab SaaS and the
+# unprivileged Helonyxe Kubernetes runner). Merge requests build without pushing;
+# main and tags push to the GitLab Container Registry and publish IMAGE_DIGEST.
+build_image:
+  stage: package
+  needs: [browser-tests]
+  image:
+    name: gcr.io/kaniko-project/executor:v1.23.2-debug
+    entrypoint: [""]
+  cache: []
+  timeout: 30m
+  rules:
+    - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
+    - if: "$CI_COMMIT_TAG"
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      variables:
+        PUSH_ARGS: ""
+  variables:
+    GIT_DEPTH: "1"
+    PUSH_ARGS: "--push"
+    KUBERNETES_MEMORY_LIMIT: "2Gi"
+    KUBERNETES_CPU_LIMIT: "2"
+  before_script:
+    - mkdir -p /kaniko/.docker
+    - |
+      AUTH=$(printf '%s:%s' "$CI_REGISTRY_USER" "$CI_REGISTRY_PASSWORD" | base64 | tr -d '\n')
+      printf '{"auths":{"%s":{"auth":"%s"}}}' "$CI_REGISTRY" "$AUTH" > /kaniko/.docker/config.json
+  script:
+    - |
+      IMAGE_VERSION="${CI_COMMIT_TAG:-${CI_COMMIT_SHORT_SHA}}"
+      echo "image: $IMAGE  version: $IMAGE_VERSION"
+      if [ -z "$PUSH_ARGS" ]; then
+        DEST="--no-push"
+      else
+        DEST="--destination ${IMAGE}:${IMAGE_VERSION} --destination ${IMAGE}:${CI_COMMIT_SHORT_SHA}"
+      fi
+      /kaniko/executor \
+        --context "$CI_PROJECT_DIR" \
+        --dockerfile "$CI_PROJECT_DIR/Dockerfile" \
+        --build-arg "VITE_API_URL=${VITE_API_URL:-}" \
+        $DEST \
+        --cache=true \
+        --cache-repo "$KANIKO_CACHE_REPO" \
+        --digest-file /tmp/image-digest \
+        --verbosity info
+    - |
+      if [ -z "$PUSH_ARGS" ]; then
+        echo "merge request: image built without publishing"
+        exit 0
+      fi
+      IMAGE_VERSION="${CI_COMMIT_TAG:-${CI_COMMIT_SHORT_SHA}}"
+      DIGEST=$(cat /tmp/image-digest)
+      case "$DIGEST" in
+        sha256:*) ;;
+        *) echo "unreadable image digest: '$DIGEST'"; exit 1 ;;
+      esac
+      printf 'IMAGE_DIGEST=%s\n'     "$DIGEST"        > build.env
+      printf 'IMAGE_REPOSITORY=%s\n' "$IMAGE"        >> build.env
+      printf 'IMAGE_VERSION=%s\n'    "$IMAGE_VERSION" >> build.env
+      echo "published ${IMAGE}@${DIGEST}"
+  artifacts:
+    reports:
+      dotenv: build.env
+    expire_in: 30 days
+
+# Commit the immutable image digest to helonyxe-gitops; Argo CD reconciles from there.
+deploy:gitops:
+  stage: deploy
+  needs:
+    - job: build_image
+      artifacts: true
+  image: alpine:3.22
+  cache: []
+  interruptible: false
+  resource_group: sidoine-jacques-gitops
+  environment:
+    name: production
+    url: https://sidoine-jacques.helonyxe.com
+  rules:
+    - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
+    - if: "$CI_COMMIT_TAG"
+      when: manual
+    - when: never
+  variables:
+    GITOPS_REPOSITORY_SSH: git@gitlab.com:helonyxe/helonyxe-gitops.git
+    GITOPS_OVERLAY: apps/helonyxe/sidoine-jacques/overlays/production
+    GITOPS_IMAGE_NAME: sidoine-jacques
+    KUSTOMIZE_VERSION: "5.7.1"
+  script:
+    - test -n "$IMAGE_DIGEST" || { echo "IMAGE_DIGEST is empty; build_image did not publish it"; exit 1; }
+    - test -n "$GITOPS_DEPLOY_KEY_B64" || { echo "GITOPS_DEPLOY_KEY_B64 is not set"; exit 1; }
+    - apk add --no-cache --quiet git curl tar openssh-client
+    - |
+      curl -sSfL -o kustomize.tar.gz \
+        "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv${KUSTOMIZE_VERSION}/kustomize_v${KUSTOMIZE_VERSION}_linux_amd64.tar.gz"
+      tar -xzf kustomize.tar.gz && install -m 0755 kustomize /usr/local/bin/kustomize
+    - |
+      install -d -m 0700 ~/.ssh
+      printf '%s' "$GITOPS_DEPLOY_KEY_B64" | base64 -d > ~/.ssh/gitops_deploy_key
+      chmod 0600 ~/.ssh/gitops_deploy_key
+      ssh-keyscan -p 443 altssh.gitlab.com >> ~/.ssh/known_hosts
+      chmod 0644 ~/.ssh/known_hosts
+      export GIT_SSH_COMMAND="ssh -i ~/.ssh/gitops_deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o HostName=altssh.gitlab.com -p 443"
+      git clone --depth 1 "$GITOPS_REPOSITORY_SSH" gitops
+    - |
+      cd "gitops/${GITOPS_OVERLAY}"
+      kustomize edit set image "${GITOPS_IMAGE_NAME}=${IMAGE_REPOSITORY}@${IMAGE_DIGEST}"
+      cd "$CI_PROJECT_DIR/gitops"
+    - |
+      if [ -f scripts/validate-manifests.py ]; then
+        apk add --no-cache --quiet python3 py3-yaml
+        python3 scripts/validate-manifests.py || { echo "digest bump failed application contract"; exit 1; }
+      fi
+    - |
+      if git diff --quiet; then
+        echo "digest unchanged; nothing to commit"
+        exit 0
+      fi
+    - |
+      git -c user.email="ci@helonyxe.com" -c user.name="Helonyxe CI" commit -am "$(printf '%s\n\n%s\n%s\n' \
+        "Deploy ${GITOPS_IMAGE_NAME} ${IMAGE_VERSION} (${CI_COMMIT_SHORT_SHA})" \
+        "Image:  ${IMAGE_REPOSITORY}@${IMAGE_DIGEST}" \
+        "Source: ${CI_PROJECT_URL}/-/commit/${CI_COMMIT_SHA}")"
+    - |
+      export GIT_SSH_COMMAND="ssh -i ~/.ssh/gitops_deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o HostName=altssh.gitlab.com -p 443"
+      git push origin "HEAD:main"
+    - echo "pushed; Argo CD reconciles from here."
+  after_script:
+    - rm -rf "$CI_PROJECT_DIR/gitops"
+    - rm -f ~/.ssh/gitops_deploy_key
+
+# Press play on this job to update the preview on GitLab Pages.
 pages:
   stage: deploy
   needs: [build, browser-tests]
