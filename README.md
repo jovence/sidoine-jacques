@@ -29,4 +29,4 @@ React 19, Vite, Motion. French and English.
 
 `.gitlab-ci.yml` builds the site, checks its packages for known security problems and tests it in a real browser, on desktop and phone sizes. On `main`, press play on the `pages` job to update GitLab Pages.
 
-`.github/workflows/mirror-to-gitlab.yml` copies each push on GitHub to `wedding3922252/sidoine-jacques` on GitLab. The address is in the Actions variable `GITLAB_REPO`. The key is one Actions secret: `GITLAB_TOKEN` (project access token, role Maintainer, scope `write_repository`) or `GITLAB_SSH_KEY` (deploy key with write permission).
+`.github/workflows/mirror-to-gitlab.yml` copies each push on GitHub to `wedding3922252/sidoine-jacques` on GitLab. The address is in that file. The key is one Actions secret: `GITLAB_TOKEN` (project access token, role Maintainer, scope `write_repository`) or `GITLAB_SSH_KEY` (deploy key with write permission).

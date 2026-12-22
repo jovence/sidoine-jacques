@@ -1,6 +1,5 @@
 # Copies every push to GitLab, where the pipeline runs.
-# Variable GITLAB_REPO: group/project on gitlab.com. Without it, nothing runs.
-# Plus ONE of these secrets:
+# Needs ONE of these secrets:
 #   GITLAB_TOKEN    project access token, role Maintainer, scope write_repository
 #   GITLAB_SSH_KEY  private half of a deploy key that has write permission
 name: Mirror to GitLab
@@ -13,7 +12,6 @@ permissions:
 concurrency: mirror
 jobs:
   mirror:
-    if: vars.GITLAB_REPO != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,7 +21,7 @@ jobs:
           persist-credentials: false
       - name: Push to GitLab
         env:
-          GITLAB_REPO: ${{ vars.GITLAB_REPO }}
+          GITLAB_REPO: wedding3922252/sidoine-jacques
           GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
           GITLAB_SSH_KEY: ${{ secrets.GITLAB_SSH_KEY }}
         run: |
