@@ -13,7 +13,7 @@ test.afterEach(async ({ page }) => { expect(page.errors).toEqual([]); });
 
 test('shows the couple and the date, with no sideways scroll', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('Sidoine Vania et Jacques Romuald');
-  await expect(page.locator('.hero-date')).toContainText('16');
+  await expect(page.locator('.hero-date')).toContainText('16 janvier 2027');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
@@ -38,9 +38,9 @@ test('the reply form refuses gaps, then accepts an answer', async ({ page }) => 
 test('the gallery viewer opens, moves and closes', async ({ page }) => {
   await page.locator('.shot').first().click();
   const box = page.locator('.light-box');
-  await expect(box).toContainText('1 / 8');
+  await expect(box).toContainText('1 / 9');
   await page.keyboard.press('ArrowRight');
-  await expect(box).toContainText('2 / 8');
+  await expect(box).toContainText('2 / 9');
   await page.keyboard.press('Escape');
   await expect(box).toHaveCount(0);
 });

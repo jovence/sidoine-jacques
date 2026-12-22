@@ -3,8 +3,10 @@ import { AnimatePresence, MotionConfig } from 'motion/react';
 import { wedding } from './content.js';
 import { Lang } from './ui.jsx';
 import { load, save } from './api.js';
-import { Cover, MusicButton, Nav } from './chrome.jsx';
-import { Book, Countdown, Dress, Faq, Footer, Gallery, Gifts, Hero, Invitation, Places, Programme, Rsvp } from './sections.jsx';
+import { Cover, Dock, TopBar } from './chrome.jsx';
+import { BigDay, Dress, Faq, Footer, Hero, Invitation, Programme } from './story.jsx';
+import { Gallery } from './gallery.jsx';
+import { Book, Gifts, Rsvp } from './guests.jsx';
 
 export default function App() {
   const [lang, setLang] = useState(() => load('lang', 'fr'));
@@ -28,13 +30,13 @@ export default function App() {
       <MotionConfig reducedMotion="user">
         <AnimatePresence>{!opened && <Cover key="cover" onOpen={() => { setOpened(true); play(); }} />}</AnimatePresence>
         <div inert={!opened}>
-          <Nav onLang={() => setLang(lang === 'fr' ? 'en' : 'fr')} />
+          <TopBar onLang={() => setLang(lang === 'fr' ? 'en' : 'fr')} />
           <main id="top">
-            <Hero opened={opened} />
-            <Invitation /><Countdown /><Programme /><Places /><Dress /><Gallery /><Rsvp /><Gifts /><Book /><Faq />
+            <Hero opened={opened} /><Invitation /><BigDay /><Programme /><Dress /><Gallery /><Rsvp /><Gifts /><Book /><Faq />
           </main>
           <Footer />
-          {wedding.music && <><audio ref={audio} src={wedding.music} loop preload="auto" /><MusicButton playing={playing} onToggle={toggle} /></>}
+          {wedding.music && <audio ref={audio} src={wedding.music} loop preload="auto" />}
+          <Dock playing={playing} onMusic={wedding.music ? toggle : null} />
         </div>
       </MotionConfig>
     </Lang.Provider>
