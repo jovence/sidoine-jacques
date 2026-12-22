@@ -1,6 +1,8 @@
 # Copies every push to GitLab, where the pipeline runs.
-# Needs one variable, GITLAB_REPO (for example: my-name/sidoine-jacques),
-# and one secret, GITLAB_TOKEN (scope: write_repository). Without the variable it does nothing.
+# Variable GITLAB_REPO: group/project on gitlab.com. Without it, nothing runs.
+# Plus ONE of these secrets:
+#   GITLAB_TOKEN    project access token, role Maintainer, scope write_repository
+#   GITLAB_SSH_KEY  private half of a deploy key that has write permission
 name: Mirror to GitLab
 on:
   push:
@@ -16,11 +18,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main
           fetch-depth: 0
+          persist-credentials: false
       - name: Push to GitLab
         env:
           GITLAB_REPO: ${{ vars.GITLAB_REPO }}
           GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          GITLAB_SSH_KEY: ${{ secrets.GITLAB_SSH_KEY }}
         run: |
-          git config credential.helper '!f() { echo "username=oauth2"; echo "password=$GITLAB_TOKEN"; }; f'
-          git push "https://gitlab.com/$GITLAB_REPO.git" HEAD:main
+          if [ -n "$GITLAB_TOKEN" ]; then
+            git config credential.helper '!f() { echo "username=oauth2"; echo "password=$GITLAB_TOKEN"; }; f'
+            git push "https://gitlab.com/$GITLAB_REPO.git" HEAD:main
+          elif [ -n "$GITLAB_SSH_KEY" ]; then
+            umask 077
+            printf '%s\n' "$GITLAB_SSH_KEY" > "$RUNNER_TEMP/key"
+            echo "gitlab.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAfuCHKVTjquxvt6CM6tdG4SLp1Btn/nOeHHE5UOzRdf" > "$RUNNER_TEMP/known"
+            export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/known"
+            git push "git@gitlab.com:$GITLAB_REPO.git" HEAD:main
+          else
+            echo "::error::Add the secret GITLAB_TOKEN or GITLAB_SSH_KEY in Settings, Secrets and variables, Actions."
+            exit 1
+          fi
