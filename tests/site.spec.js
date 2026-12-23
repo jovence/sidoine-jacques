@@ -59,3 +59,11 @@ test('the programme gives each place, its hour and a route', async ({ page }) =>
     await expect(cards.nth(i).locator('a').first()).toHaveAttribute('href', /destination=\d/);
   }
 });
+
+test('each place is marked on its own map without a click', async ({ page }) => {
+  await expect(page.locator('.spot')).toHaveCount(3);
+  for (const [i, name] of ['Grand-Zambi', 'Mairie de Kribi 2e', 'Centre pastoral Saint-Joseph'].entries()) {
+    await expect(page.locator('.pin b').nth(i)).toHaveText(name);
+    await expect(page.locator('.map iframe').nth(i)).toHaveAttribute('src', /ll=\d/);
+  }
+});

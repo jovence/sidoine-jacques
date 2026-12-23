@@ -149,6 +149,39 @@ export function Programme() {
   );
 }
 
+// One map per place, its pin already in the middle: guests see where it is without touching anything.
+// The maps do not move, so a thumb scrolling the page never gets stuck in one.
+export function Places() {
+  const all = useT(), t = all.places, lang = useLang();
+  const places = wedding.ceremonies.filter((c, i, list) => list.findIndex((v) => String(v.at) === String(c.at)) === i);
+  return (
+    <section id="lieux" className="grey">
+      <div className="wrap">
+        <Over>{t.over}</Over>
+        <div className="title-row"><Title>{t.title}</Title><span className="script side">{t.script}</span></div>
+        <ul className="places">
+          {places.map((c, i) => {
+            const here = wedding.ceremonies.filter((v) => String(v.at) === String(c.at));
+            return (
+              <Rise as="li" key={c.id} delay={i * 0.1} className="spot">
+                <div className="map">
+                  <iframe title={`${t.map} ${c.site}`} loading="lazy" tabIndex={-1} src={`https://www.google.com/maps?ll=${c.at}&z=${c.zoom}&hl=${lang}&output=embed`} />
+                  <div className="pin" aria-hidden="true"><b>{c.site}</b><MapPin size={46} /></div>
+                </div>
+                <div className="spot-text">
+                  <h3>{c.site}</h3>
+                  <ul>{here.map((v) => <li key={v.id}><span>{all.cer[v.id]}</span><b>{all.prog[v.day][0]}, {v.from && all.prog.from.toLowerCase() + ' '}{hour(v.time, lang)}</b></li>)}</ul>
+                  <a className="btn dark small" href={route(c)} target="_blank" rel="noreferrer"><Navigation size={15} />{all.prog.route}</a>
+                </div>
+              </Rise>
+            );
+          })}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
 const swatches = ['#65311c', '#924727', '#c46138', '#8f7961', '#dddcd8'];
 export function Dress() {
   const t = useT().dress;
