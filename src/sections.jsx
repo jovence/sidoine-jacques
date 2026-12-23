@@ -149,31 +149,6 @@ export function Programme() {
   );
 }
 
-export function Places() {
-  const all = useT(), t = all.places, lang = useLang();
-  const [on, set] = useState(0);
-  const c = wedding.ceremonies[on];
-  return (
-    <section id="lieux" className="grey">
-      <div className="wrap">
-        <Over>{t.over}</Over>
-        <div className="title-row"><Title>{t.title}</Title><span className="script side">{t.script}</span></div>
-        <div className="places">
-          <div className="tabs" role="tablist" aria-label={t.over}>
-            {wedding.ceremonies.map((v, i) => { const I = icons[v.id]; return (
-              <button key={v.id} id={'tab-' + v.id} role="tab" aria-selected={i === on} aria-controls="map-panel" onClick={() => set(i)}>
-                {i === on && <motion.i layoutId="tab" transition={{ duration: 0.5, ease }} />}<span><I size={18} /><b>{all.cer[v.id]}</b><small>{v.place}</small></span></button>); })}
-          </div>
-          <Rise className="map" id="map-panel" role="tabpanel" aria-labelledby={'tab-' + c.id}>
-            <iframe key={c.id} title={c.place} loading="lazy" src={`https://www.google.com/maps?q=${c.at}&z=15&hl=${lang}&output=embed`} />
-            <a className="btn dark small map-btn" href={route(c)} target="_blank" rel="noreferrer"><MapPin size={15} />{t.open}<ArrowUpRight size={15} /></a>
-          </Rise>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 const swatches = ['#65311c', '#924727', '#c46138', '#8f7961', '#dddcd8'];
 export function Dress() {
   const t = useT().dress;

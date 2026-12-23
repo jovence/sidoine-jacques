@@ -40,7 +40,7 @@ export function Dock({ playing, onMusic }) {
   const all = useT(), t = all.nav;
   const [here, setHere] = useState('');
   useEffect(() => {
-    const f = () => { let c = ''; for (const s of document.querySelectorAll('main section[id]')) if (s.getBoundingClientRect().top < innerHeight * 0.5) c = s.id; setHere(c === 'lieux' ? 'programme' : c); };
+    const f = () => { let c = ''; for (const s of document.querySelectorAll('main section[id]')) if (s.getBoundingClientRect().top < innerHeight * 0.5) c = s.id; setHere(c); };
     f(); addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f);
   }, []);
   return (

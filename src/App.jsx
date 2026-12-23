@@ -4,7 +4,7 @@ import { wedding } from './content.js';
 import { Lang } from './ui.jsx';
 import { load, save } from './api.js';
 import { Cover, Dock, TopBar } from './chrome.jsx';
-import { Book, Countdown, Dress, Faq, Footer, Gallery, Gifts, Hero, Invitation, Places, Programme, Rsvp } from './sections.jsx';
+import { Book, Countdown, Dress, Faq, Footer, Gallery, Gifts, Hero, Invitation, Programme, Rsvp } from './sections.jsx';
 
 export default function App() {
   const [lang, setLang] = useState(() => load('lang', 'fr'));
@@ -31,7 +31,7 @@ export default function App() {
           <TopBar onLang={() => setLang(lang === 'fr' ? 'en' : 'fr')} />
           <main id="top">
             <Hero opened={opened} />
-            <Invitation /><Countdown /><Programme /><Places /><Dress /><Gallery /><Rsvp /><Gifts /><Book /><Faq />
+            <Invitation /><Countdown /><Programme /><Dress /><Gallery /><Rsvp /><Gifts /><Book /><Faq />
           </main>
           <Footer />
           <Dock playing={playing} onMusic={wedding.music ? toggle : null} />
