@@ -67,3 +67,9 @@ test('each place is marked on its own map without a click', async ({ page }) => 
     await expect(page.locator('.map iframe').nth(i)).toHaveAttribute('src', /ll=\d/);
   }
 });
+
+test('the logo files exist', async ({ page, request }) => {
+  const icons = await page.locator('link[rel="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]').evaluateAll((l) => l.map((e) => e.href));
+  expect(icons).toHaveLength(5);
+  for (const url of icons) expect((await request.get(url)).headers()['content-type']).not.toContain('html');
+});
