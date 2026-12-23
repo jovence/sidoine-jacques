@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
 import { copy } from './i18n.js';
+import rose from './assets/rose.svg';
 
 export const Lang = createContext('fr');
 export const useLang = () => useContext(Lang);
@@ -9,8 +10,9 @@ export const ease = [0.22, 1, 0.36, 1];
 
 export const photo = (name) => `./photos/${name}.webp`;
 
-export function calendarLink(title) {
-  const q = new URLSearchParams({ action: 'TEMPLATE', text: title, dates: '20270116/20270117' });
+// Dates are written in Cameroon time: 20270116T090000/20270116T110000
+export function calendarLink(title, dates, place) {
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: title, dates, ctz: 'Africa/Douala', ...(place && { location: place }) });
   return `https://calendar.google.com/calendar/render?${q}`;
 }
 
@@ -74,17 +76,24 @@ export function Seal() {
   );
 }
 
-// The flower from his shirt, redrawn in gold line and coral.
-export function Flower({ className, style }) {
-  const petals = [0, 72, 144, 216, 288];
+export function Flower({ className = '' }) {
+  return <img className={'rose ' + className} src={rose} alt="" />;
+}
+
+// A wave of the couple's fabric with a red hem.
+export function Pagne() {
+  const id = useId();
   return (
-    <svg className={'flower ' + (className || '')} style={style} viewBox="-60 -60 120 120" aria-hidden="true">
-      {petals.map((a) => <g key={a} transform={`rotate(${a})`}><path d="M0-8C-16-18-24-40-10-53C-5-57-3-50 0-50C3-50 6-58 12-52C25-39 16-18 0-8Z" /><path className="vein" d="M0-12C-2-24-1-34 0-44M0-14C-5-24-9-32-10-41M0-14C5-24 9-32 10-41" /></g>)}
-      <circle r="8" className="heart" />
-      {petals.map((a) => <circle key={a} className="dot" r="1.6" cx={13 * Math.sin((a + 36) * Math.PI / 180)} cy={-13 * Math.cos((a + 36) * Math.PI / 180)} />)}
-    </svg>
+    <div className="pagne" aria-hidden="true">
+      <i style={{ clipPath: `url("#${id}")` }} />
+      <svg viewBox="0 0 1440 200" preserveAspectRatio="none">
+        <clipPath id={id} clipPathUnits="objectBoundingBox"><path transform="scale(.000694444 .005)" d={wave + 'V200H0Z'} /></clipPath>
+        <path d={wave} />
+      </svg>
+    </div>
   );
 }
+const wave = 'M0 70C220 10 330 20 560 80S1000 120 1200 50S1380 20 1440 40';
 
 export function useNow() {
   const [now, set] = useState(() => Date.now());

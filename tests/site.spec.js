@@ -13,7 +13,7 @@ test.afterEach(async ({ page }) => { expect(page.errors).toEqual([]); });
 
 test('shows the couple and the date, with no sideways scroll', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('Sidoine Vania et Jacques Romuald');
-  await expect(page.locator('.hero-date')).toContainText('16');
+  await expect(page.locator('.hero-date')).toContainText('15 & 16');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
@@ -32,7 +32,7 @@ test('the reply form refuses gaps, then accepts an answer', async ({ page }) => 
   await page.uncheck('#r-civil');
   await page.locator('.panel .wide').click();
   await expect(page.locator('.done')).toContainText('Marie');
-  await expect(page.locator('.done')).not.toContainText('Mariage civil');
+  await expect(page.locator('.done')).not.toContainText('Célébration civile');
 });
 
 test('the gallery viewer opens, moves and closes', async ({ page }) => {
@@ -49,4 +49,13 @@ test('switches to English', async ({ page }) => {
   await page.locator('.lang').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.locator('#rsvp h2')).toHaveAccessibleName('Will you join us?');
+});
+
+test('the programme gives each place, its hour and a route', async ({ page }) => {
+  const cards = page.locator('#programme .card');
+  await expect(cards).toHaveCount(4);
+  for (const [i, words] of [['À partir de 14h', 'Grand-Zambi'], ['9h', 'Mairie de Kribi 2e'], ['13h', 'Saint-Joseph'], ['20h', 'Salle des fêtes']].entries()) {
+    for (const w of words) await expect(cards.nth(i)).toContainText(w);
+    await expect(cards.nth(i).locator('a').first()).toHaveAttribute('href', /destination=\d/);
+  }
 });

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Gift, HelpCircle, Images, Mail, Music, PenLine, Shirt, Sun, Ticket } from 'lucide-react';
-import { ease, useT } from './ui.jsx';
+import { ease, Flower, Pagne, useT } from './ui.jsx';
 
 export function Cover({ onOpen }) {
   const t = useT().cover;
@@ -14,6 +14,7 @@ export function Cover({ onOpen }) {
     <motion.div className="cover" role="dialog" aria-modal="true" aria-label="Sidoine Vania & Jacques Romuald" initial="initial" animate="animate" exit="exit">
       <motion.div className="door left" variants={side(-1)} />
       <motion.div className="door right" variants={side(1)} />
+      <motion.div variants={{ exit: { opacity: 0 } }}><Flower className="corner" /><Flower className="corner two" /><Pagne /></motion.div>
       <motion.div className="cover-in" variants={{ exit: { opacity: 0, scale: still ? 1 : 1.06, transition: { duration: 0.4 } } }}>
         <motion.p className="cover-over" variants={inner(0)}>{t.over}</motion.p>
         <motion.p className="mono big" variants={inner(1)}>S<em>&amp;</em>J</motion.p>

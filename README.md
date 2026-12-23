@@ -8,12 +8,13 @@ React 19, Vite, Motion. French and English.
 
 | File | What it holds |
 | --- | --- |
-| `src/content.js` | Every fact: times, venues, Mobile Money numbers, contacts, reply deadline, gallery, music. A value left at `null` shows as "à confirmer". |
+| `src/content.js` | Every fact: times, venues, Mobile Money numbers, contacts, reply deadline, gallery, music. Mobile Money numbers left at `null` show as "à venir". |
 | `src/i18n.js` | All texts, in both languages |
 | `src/sections.jsx` | The sections, in page order |
 | `src/chrome.jsx` | Opening cover, top bar, bottom navbar with the music button |
-| `src/ui.jsx` | Shared pieces: titles, lit text, ribbon, seal, flower |
+| `src/ui.jsx` | Shared pieces: titles, lit text, ribbon, seal, rose, pagne wave |
 | `src/styles.css` | Colours, type and layout. The palette is in the first lines. |
+| `src/assets/` | The pagne and the rose, drawn by `tools/draw_pagne.py` |
 | `src/api.js` | Sending answers |
 
 ## Before going live

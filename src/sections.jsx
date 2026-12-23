@@ -1,18 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react';
-import { ArrowDown, ArrowUp, ArrowUpRight, CalendarPlus, Check, ChevronLeft, ChevronRight, Church, Clock, Copy, Expand, Gift, HandHeart, Heart, Landmark, MapPin, MessageCircle, Minus, Navigation, PartyPopper, Phone, Plus, Quote, Send, User, Wallet, X } from 'lucide-react';
+import { Drum, ArrowDown, ArrowUp, ArrowUpRight, CalendarPlus, Check, ChevronLeft, ChevronRight, Church, Clock, Copy, Expand, Gift, HandHeart, Heart, Landmark, MapPin, MessageCircle, Minus, Navigation, PartyPopper, Phone, Plus, Quote, Send, User, Wallet, X } from 'lucide-react';
 import { wedding } from './content.js';
 import { isDemo, load, post, save } from './api.js';
-import { calendarLink, ease, Flower, glow, Lit, Over, photo, Ribbon, Rise, Seal, Star, Title, useLang, useNow, useT } from './ui.jsx';
+import { calendarLink, ease, Flower, Pagne, glow, Lit, Over, photo, Ribbon, Rise, Seal, Star, Title, useLang, useNow, useT } from './ui.jsx';
 
-const icons = { civil: Landmark, church: Church, party: PartyPopper };
-const maps = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+const icons = { trad: Drum, civil: Landmark, church: Church, party: PartyPopper };
+const route = (c) => `https://www.google.com/maps/dir/?api=1&destination=${c.at}`;
+
+const hour = (h, lang) => (lang === 'fr' ? h.replace(':00', 'h') : new Date(`2027-01-16T${h.padStart(5, '0')}`).toLocaleTimeString('en', { hour: 'numeric' }));
+const spaced = (n) => n.replace(/(\d{3})(\d{2})(\d{2})(\d{2})/, '$1 $2 $3 $4');
 
 export function Hero({ opened }) {
   const t = useT().hero, r = useT().ribbon;
   const ref = useRef(null);
   const { scrollYProgress: p } = useScroll({ target: ref, offset: ['start start', 'end start'] });
-  const y = useTransform(p, [0, 1], [0, 110]), ghost = useTransform(p, [0, 1], [0, -160]), zoom = useTransform(p, [0, 1], [1.04, 1.16]);
+  const y = useTransform(p, [0, 1], [0, 110]), ghost = useTransform(p, [0, 1], [0, -160]);
   const show = (d, from = { opacity: 0, y: 40 }) => ({ initial: from, animate: opened ? { opacity: 1, y: 0, scale: 1 } : from, transition: { duration: 1.1, delay: 0.75 + d, ease } });
   return (
     <section className="hero" ref={ref}>
@@ -26,7 +29,7 @@ export function Hero({ opened }) {
             <motion.span className="gold-text" {...show(0.32)}><em>&amp;</em> Jacques</motion.span>
           </h1>
           <motion.div className="hero-date" {...show(0.45)}>
-            <strong>16</strong><p><b>{t.month}</b>{t.day}, {t.line}</p>
+            <strong>15 &amp; 16</strong><p><b>{t.month}</b>{t.day}</p>
           </motion.div>
           <motion.div className="row" {...show(0.55)}>
             <a className="btn gold" href="#rsvp">{t.cta}<span className="puck"><ArrowUpRight size={16} /></span></a>
@@ -36,7 +39,7 @@ export function Hero({ opened }) {
         <motion.div className="hero-photo" style={{ y }}>
           <motion.div className="arch-line" {...show(0.5, { opacity: 0, scale: 0.94 })} aria-hidden="true" />
           <motion.div className="arch" initial={{ clipPath: 'inset(100% 0 0 0 round 999px 999px 0 0)' }} animate={opened ? { clipPath: 'inset(0% 0 0 0 round 999px 999px 0 0)' } : {}} transition={{ duration: 1.5, delay: 0.7, ease }}>
-            <motion.img style={{ scale: zoom }} src={photo('hero')} srcSet={`${photo('hero-640')} 640w, ${photo('hero')} 1080w`} sizes="(max-width: 900px) 88vw, 500px" fetchPriority="high" alt="Sidoine Vania et Jacques Romuald enlacés sur la plage de Kribi" />
+            <img src={photo('couple')} fetchPriority="high" alt="Sidoine Vania et Jacques Romuald, tout sourire, devant le pagne de leur mariage" />
           </motion.div>
           <motion.div className="seal-in" {...show(0.9, { opacity: 0, scale: 0.4 })}><Seal /></motion.div>
           <motion.div className="flowers" {...show(0.8, { opacity: 0, scale: 0.7 })}><Flower className="f1" /><Flower className="f2" /></motion.div>
@@ -64,7 +67,7 @@ export function Invitation() {
           </div>
           <Lit text={t.text} className="lit" />
           <div className="flourish" aria-hidden="true"><i /><Star /><i /></div>
-          <Rise as="p" className="quote">{t.quote}</Rise>
+          <Rise as="p" className="verse">{t.verse}<br /><b>{t.ref}</b></Rise>
         </div>
         <div className="polaroid">
           <motion.div className="back-card" style={{ rotate: tilt2 }} aria-hidden="true" />
@@ -91,29 +94,29 @@ export function Countdown() {
   const left = Math.max(0, new Date(wedding.date) - useNow());
   const d = Math.floor(left / 864e5), h = Math.floor(left / 36e5) % 24, m = Math.floor(left / 6e4) % 60, s = Math.floor(left / 1e3) % 60;
   return (
-    <section className="deep" aria-label={t.over}>
+    <><div className="edge" /><section className="deep" aria-label={t.over}>
       <div className="wrap split even">
         <div>
           <Over light>{t.over}</Over><Title className="cream">{t.title}</Title>
           {left ? <div className="digits" role="timer"><Digit value={d} label={t.days} max={60} /><Digit value={h} label={t.hours} max={24} /><Digit value={m} label={t.minutes} max={60} /><Digit value={s} label={t.seconds} max={60} /></div> : <p className="script today">{t.today}</p>}
-          <a className="btn line" href={calendarLink('Sidoine & Jacques')} target="_blank" rel="noreferrer"><CalendarPlus size={17} />{t.add}</a>
+          <a className="btn line" href={calendarLink('Mariage de Sidoine & Jacques', '20270115/20270117', 'Kribi, Cameroun')} target="_blank" rel="noreferrer"><CalendarPlus size={17} />{t.add}</a>
         </div>
         <Rise className="calendar">
           <header><span className="script">{t.cal}</span><b>{t.month}</b></header>
           <div className="cal-grid">
             {t.week.map((w) => <small key={w}>{w}</small>)}
             {Array.from({ length: 4 }, (_, i) => <span key={'e' + i} />)}
-            {Array.from({ length: 31 }, (_, i) => i + 1 === 16 ? <strong key={i}><Heart className="cal-heart" aria-hidden="true" /><span>16</span></strong> : <span key={i}>{i + 1}</span>)}
+            {Array.from({ length: 31 }, (_, i) => i + 1 === 16 ? <strong key={i}><Heart className="cal-heart" aria-hidden="true" /><span>16</span></strong> : <span key={i} className={i === 14 ? 'trad' : ''}><span>{i + 1}</span></span>)}
           </div>
           <footer>Sidoine &amp; Jacques</footer>
         </Rise>
       </div>
-    </section>
+    </section><div className="edge" /></>
   );
 }
 
 export function Programme() {
-  const all = useT(), t = all.prog;
+  const all = useT(), t = all.prog, lang = useLang();
   const ref = useRef(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start 0.62', 'end 0.62'] });
   const line = useSpring(scrollYProgress, { stiffness: 120, damping: 28 });
@@ -125,18 +128,19 @@ export function Programme() {
           <motion.i className="line" style={{ scaleY: line }} aria-hidden="true" />
           {wedding.ceremonies.map((c, i) => {
             const I = icons[c.id];
-            return (
-              <li key={c.id}><span className="node"><I size={18} /></span>
+            return (<Fragment key={c.id}>
+              {c.day !== wedding.ceremonies[i - 1]?.day && <li className="day-head">{t[c.day][0]} {t[c.day][1].replace(' 2027', '')}</li>}
+              <li><span className="node"><I size={18} /></span>
                 <Rise as="article" className="card hover" onPointerMove={glow}>
                   <div className="card-top">
-                    <div>{c.place && <span className="chip">{all.cer[c.id]}</span>}<h3>{c.place || all.cer[c.id]}</h3><p className="where"><MapPin size={16} />{c.area || t.tbcPlace}</p></div>
-                    <div className="when"><small>{t.day}</small><b>{t.date}</b><span><Clock size={16} />{c.time || t.tbcTime}</span></div>
+                    <div><span className="chip">{all.cer[c.id]}</span><h3>{c.place}</h3><p className="where"><MapPin size={16} />{c.area[lang]}</p></div>
+                    <div className="when"><small>{t[c.day][0]}</small><b>{t[c.day][1]}</b><span><Clock size={16} />{c.from && t.from + ' '}{hour(c.time, lang)}</span></div>
                   </div>
                   <div className="card-act">
-                    <a className="btn dark small" href={c.map ? maps(c.map) : '#lieux'} {...(c.map ? { target: '_blank', rel: 'noreferrer' } : {})}><Navigation size={15} />{t.route}</a>
-                    <a className="btn plain small" href={calendarLink(`${all.cer[c.id]}, Sidoine & Jacques`)} target="_blank" rel="noreferrer"><CalendarPlus size={15} />{t.agenda}</a>
+                    <a className="btn dark small" href={route(c)} target="_blank" rel="noreferrer"><Navigation size={15} />{t.route}</a>
+                    <a className="btn plain small" href={calendarLink(`${all.cer[c.id]}, Sidoine & Jacques`, c.cal, `${c.place}, ${c.at}`)} target="_blank" rel="noreferrer"><CalendarPlus size={15} />{t.agenda}</a>
                   </div>
-                </Rise></li>
+                </Rise></li></Fragment>
             );
           })}
         </ol>
@@ -145,19 +149,8 @@ export function Programme() {
   );
 }
 
-function MapArt() {
-  return (
-    <svg className="map-art" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <rect width="800" height="500" fill="#e9eeea" /><path d="M0 330C120 300 190 380 300 372S470 300 560 340 720 430 800 400V500H0Z" fill="#c4dfe4" />
-      <path d="M40 40h170l40 90-90 70L30 170ZM560 30l190 10 20 130-150 40-90-80ZM330 220l120-20 60 80-90 50-100-30Z" fill="#cfe3d5" />
-      <g fill="none" stroke="#fff" strokeWidth="13"><path d="M-10 250C150 230 230 270 380 180S620 90 820 110" /><path d="M300-10C320 90 380 170 420 230S560 330 610 330" strokeWidth="9" /><path d="M120-10 160 240 90 330M520 130 540 250M640 100l30 220M-10 110 330 90M230 260 250 370" strokeWidth="6" /></g>
-      <path d="M-10 250C150 230 230 270 380 180S620 90 820 110" fill="none" stroke="#e2bc55" strokeWidth="4" />
-    </svg>
-  );
-}
-
 export function Places() {
-  const all = useT(), t = all.places;
+  const all = useT(), t = all.places, lang = useLang();
   const [on, set] = useState(0);
   const c = wedding.ceremonies[on];
   return (
@@ -169,14 +162,11 @@ export function Places() {
           <div className="tabs" role="tablist" aria-label={t.over}>
             {wedding.ceremonies.map((v, i) => { const I = icons[v.id]; return (
               <button key={v.id} id={'tab-' + v.id} role="tab" aria-selected={i === on} aria-controls="map-panel" onClick={() => set(i)}>
-                {i === on && <motion.i layoutId="tab" transition={{ duration: 0.5, ease }} />}<span><I size={18} /><b>{all.cer[v.id]}</b><small>{v.place || all.prog.tbcPlace}</small></span></button>); })}
+                {i === on && <motion.i layoutId="tab" transition={{ duration: 0.5, ease }} />}<span><I size={18} /><b>{all.cer[v.id]}</b><small>{v.place}</small></span></button>); })}
           </div>
           <Rise className="map" id="map-panel" role="tabpanel" aria-labelledby={'tab-' + c.id}>
-            {c.map ? <iframe title={c.place} loading="lazy" src={`https://www.google.com/maps?q=${encodeURIComponent(c.map)}&output=embed`} /> : <>
-              <MapArt />
-              <motion.div key={c.id} className="pin" initial={{ y: -46, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 17 }}><MapPin size={30} /></motion.div>
-              <div className="map-note"><b>{all.cer[c.id]}</b><p>{t.soon}</p></div></>}
-            {c.map && <a className="btn dark small map-btn" href={maps(c.map)} target="_blank" rel="noreferrer"><MapPin size={15} />{t.open}<ArrowUpRight size={15} /></a>}
+            <iframe key={c.id} title={c.place} loading="lazy" src={`https://www.google.com/maps?q=${c.at}&z=15&hl=${lang}&output=embed`} />
+            <a className="btn dark small map-btn" href={route(c)} target="_blank" rel="noreferrer"><MapPin size={15} />{t.open}<ArrowUpRight size={15} /></a>
           </Rise>
         </div>
       </div>
@@ -184,7 +174,7 @@ export function Places() {
   );
 }
 
-const swatches = ['#14614b', '#d9a21b', '#df5a35'];
+const swatches = ['#65311c', '#924727', '#c46138', '#8f7961', '#dddcd8'];
 export function Dress() {
   const t = useT().dress;
   return (
@@ -192,7 +182,7 @@ export function Dress() {
       <div className="wrap split even">
         <div>
           <Over light>{t.over}</Over><Title gold>{t.title}</Title><p className="lead light">{t.text}</p>
-          <ul className="swatches">{swatches.map((c, i) => <Rise as="li" key={c} delay={i * 0.12}><i style={{ '--c': c }} />{t.colors[i]}</Rise>)}</ul>
+          <p className="theme-tag">{t.theme}</p><ul className="swatches">{swatches.map((c, i) => <Rise as="li" key={c} delay={i * 0.12}><i style={{ '--c': c }} />{t.colors[i]}</Rise>)}</ul>
           <Rise as="p" className="tip"><Star />{t.tip}</Rise>
         </div>
         <Rise className="dress-photo"><img loading="lazy" src={photo('kribi-smile')} alt="Sa robe corail et sa chemise à fleurs, sur le sable de Kribi" /><span className="script">Sidoine &amp; Jacques</span><span className="dots" aria-hidden="true">{swatches.map((c) => <i key={c} style={{ background: c }} />)}</span><Flower className="f3" /></Rise>
@@ -260,7 +250,7 @@ function Lightbox({ index, onMove, onClose }) {
   );
 }
 
-const blank = { name: '', tel: '', ans: '', on: ['civil', 'church', 'party'], count: 1, msg: '' };
+const blank = { name: '', tel: '', ans: '', on: ['trad', 'civil', 'church', 'party'], count: 1, msg: '' };
 export function Rsvp() {
   const all = useT(), t = all.rsvp, lang = useLang();
   const [f, setF] = useState(() => ({ ...blank, ...load('draft', {}) }));
@@ -285,7 +275,7 @@ export function Rsvp() {
     <section id="rsvp" className="deep">
       <div className="wrap split form-split">
         <div><Over light>{t.over}</Over><Title gold>{t.title}</Title><p className="lead light">{t.text}</p>{wedding.rsvpDeadline && <p className="tip"><Star />{t.before} {wedding.rsvpDeadline[lang]}</p>}
-          <div className="rsvp-flowers" aria-hidden="true"><Flower /><Flower /><Flower /></div></div>
+          <div className="calls"><p>{t.call}</p>{wedding.contacts.map((n) => <a key={n} href={'tel:+237' + n}><Phone size={18} />{spaced(n)}</a>)}</div></div>
         <Rise className="panel">
           <AnimatePresence mode="wait" initial={false}>
             {state === 'done' ? (
@@ -389,10 +379,11 @@ export function Footer() {
       <Ribbon items={all.ribbon} className="flat" />
       <div className="wrap">
         <div className="foot-top"><div><Over light>{t.over}</Over><p className="mono big">S<em>&amp;</em>J</p><p>{t.text}</p></div>
-          {!!wedding.contacts.length && <div className="contacts">{wedding.contacts.map((c) => <div key={c.phone}><a href={'tel:+237' + c.phone}><Phone size={17} /><span>{c.name}<b>{c.phone}</b></span></a><a aria-label={'WhatsApp ' + c.name} href={'https://wa.me/237' + c.phone} target="_blank" rel="noreferrer"><MessageCircle size={19} /></a></div>)}</div>}</div>
+          <div className="contacts">{wedding.contacts.map((n) => <div key={n}><a href={'tel:+237' + n}><Phone size={17} /><span>{t.call}<b>{spaced(n)}</b></span></a><a aria-label={'WhatsApp ' + spaced(n)} href={'https://wa.me/237' + n} target="_blank" rel="noreferrer"><MessageCircle size={19} /></a></div>)}</div></div>
         <p className="outline" aria-hidden="true">S&amp;J 2K27</p>
         <div className="foot-end"><span>Sidoine Vania &amp; Jacques Romuald, 16.01.2027</span><span>{t.photos}</span><a className="btn line small" href="#top"><ArrowUp size={15} />{t.top}</a></div>
       </div>
+      <Pagne />
     </footer>
   );
 }
