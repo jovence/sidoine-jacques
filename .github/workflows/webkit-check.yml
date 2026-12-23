@@ -1,0 +1,15 @@
+name: WebKit check
+on: { push: { branches: [webkit-check] } }
+permissions: { contents: write }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.66.1-noble
+    timeout-minutes: 8
+    env: { HOME: /root }
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci && npm run build
+      - run: mkdir wk && (npx vite preview --port 4173 &) && sleep 4 && node wk.mjs | tee wk/log.txt
+      - if: always()
+        run: git config --global --add safe.directory "*" && git config --global user.name check && git config --global user.email check@localhost && git checkout -b webkit-shots && git add -f wk && git commit -qm shots && git push -f origin webkit-shots
