@@ -1,0 +1,52 @@
+# A copy of the database every night at 02:30, kept 30 days. Skip this file if the server already saves every database.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sidoine-jacques-backup
+  labels: { app.kubernetes.io/part-of: sidoine-jacques }
+  annotations: { argocd.argoproj.io/sync-options: "Prune=false,Delete=false" }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 1Gi } }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: sidoine-jacques-backup
+  labels: { app.kubernetes.io/part-of: sidoine-jacques }
+spec:
+  schedule: "30 2 * * *"
+  timeZone: Africa/Douala
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 600
+      template:
+        metadata:
+          labels: { app.kubernetes.io/name: sidoine-jacques-backup }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext: { runAsNonRoot: true, runAsUser: 70, runAsGroup: 70, fsGroup: 70, seccompProfile: { type: RuntimeDefault } }
+          containers:
+            - name: backup
+              image: postgres:16-alpine # same major version as the server, or newer
+              env:
+                - name: DATABASE_URL
+                  valueFrom: { secretKeyRef: { name: sidoine-jacques-api, key: DATABASE_URL } }
+              command: ["sh", "-euc"]
+              args:
+                - |
+                  file=/backup/wedding-$(date +%F-%H%M).dump
+                  pg_dump --format=custom --no-owner --file="$file.part" "$DATABASE_URL"
+                  pg_restore --list "$file.part" > /dev/null
+                  mv "$file.part" "$file"
+                  find /backup -name 'wedding-*.dump*' -mtime +30 -delete
+                  ls -lh /backup
+              resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+              securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+              volumeMounts: [{ name: backup, mountPath: /backup }]
+          volumes: [{ name: backup, persistentVolumeClaim: { claimName: sidoine-jacques-backup } }]

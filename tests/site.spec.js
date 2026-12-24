@@ -4,6 +4,9 @@ test.beforeEach(async ({ page }) => {
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && /Content Security Policy/i.test(m.text())) page.errors.push(m.text()); });
+  // The site is tested alone. tests/full.spec.js tests it with the real server.
+  page.sent = [];
+  await page.route('**/api/**', (route) => { const r = route.request(); page.sent.push(r); return route.fulfill({ json: r.method() === 'GET' ? [] : { ok: true, id: '1', name: 'Paul', message: 'Bravo', reactions: {} } }); });
   await page.goto('/');
   await page.locator('.cover button').click();
   await expect(page.locator('.cover')).toHaveCount(0);

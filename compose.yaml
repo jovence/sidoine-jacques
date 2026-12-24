@@ -1,14 +1,55 @@
-# docker compose up --build   ->   http://localhost:8080
+# The whole project on your computer:  docker compose up --build  ->  http://localhost:8080
+# The couple's page is http://localhost:8080/maries/ with the password below. These passwords are for your computer only.
+x-locked: &locked
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+x-api: &api
+  image: sidoine-jacques-api:local
+  build: ./api
+  environment:
+    DATABASE_URL: postgresql://wedding_app:local@db:5432/wedding
+    COUPLE_PASSWORD: ${COUPLE_PASSWORD:-mot-de-passe-local}
+    SESSION_SECRET: ${SESSION_SECRET:-for-your-computer-only-never-in-production}
+    PUBLIC_ORIGIN: http://localhost:8080
+
 services:
+  gateway:
+    <<: *locked
+    image: nginx/nginx-unprivileged:1.30-alpine-slim
+    ports: ["8080:8080"]
+    volumes: ["./docker/local-gateway.conf:/etc/nginx/conf.d/default.conf:ro"]
+    depends_on: [web, api]
   web:
+    <<: *locked
     image: sidoine-jacques:local
     build:
       context: .
       args:
-        VITE_API_URL: ${VITE_API_URL:-}
-    ports: ["8080:8080"]
-    read_only: true
-    tmpfs: [/tmp]
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    restart: unless-stopped
+        VITE_API_URL: /api
+  migrate:
+    <<: *api
+    command: ["node", "dist/migrate.js"]
+    depends_on:
+      db: { condition: service_healthy }
+  api:
+    <<: [*locked, *api]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: wedding_app
+      POSTGRES_PASSWORD: local
+      POSTGRES_DB: wedding
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wedding_app -d wedding"]
+      interval: 3s
+      retries: 20
+
+volumes:
+  db:

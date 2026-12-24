@@ -1,8 +1,8 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState, useCallback } from 'react';
 import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react';
 import { Drum, ArrowDown, ArrowUp, ArrowUpRight, CalendarPlus, Check, ChevronLeft, ChevronRight, Church, Clock, Copy, Expand, Gift, HandHeart, Heart, Landmark, MapPin, MessageCircle, Minus, Navigation, PartyPopper, Phone, Plus, Quote, Send, User, Wallet, X } from 'lucide-react';
 import { wedding } from './content.js';
-import { isDemo, load, post, save } from './api.js';
+import { call, device, hasAnswered, isDemo, load, save, sendAnswer } from './api.js';
 import { calendarLink, ease, Flower, Pagne, glow, Lit, Over, photo, Ribbon, Rise, Seal, Star, Title, useLang, useNow, useT } from './ui.jsx';
 
 const icons = { trad: Drum, civil: Landmark, church: Church, party: PartyPopper };
@@ -259,10 +259,13 @@ function Lightbox({ index, onMove, onClose }) {
 }
 
 const blank = { name: '', tel: '', ans: '', on: ['trad', 'civil', 'church', 'party'], count: 1, msg: '' };
+// A field people never see. Robots fill it in, and the server then ignores them.
+const Trap = () => <input className="trap" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />;
+
 export function Rsvp() {
   const all = useT(), t = all.rsvp, lang = useLang();
   const [f, setF] = useState(() => ({ ...blank, ...load('draft', {}) }));
-  const [err, setErr] = useState({}), [state, setState] = useState(() => (load('rsvp', null) ? 'done' : 'ask'));
+  const [err, setErr] = useState({}), [state, setState] = useState(() => (hasAnswered() ? 'done' : 'ask'));
   const set = (o) => { setF((v) => { const n = { ...v, ...o }; save('draft', n); return n; }); setErr({}); };
   const digits = f.tel.replace(/\D/g, '').replace(/^237/, '');
   const submit = async (e) => {
@@ -275,15 +278,15 @@ export function Rsvp() {
     setErr(er);
     if (Object.keys(er).length) { document.getElementById({ name: 'r-name', tel: 'r-tel', ans: 'r-yes', on: 'r-civil' }[Object.keys(er)[0]])?.focus(); return; }
     setState('sending');
-    try { await post('rsvp', { name: f.name.trim(), phone: '+237' + digits, attending: f.ans === 'yes', ceremonies: f.ans === 'yes' ? f.on : [], guests: f.ans === 'yes' ? f.count : 0, message: f.msg.trim(), lang }); setState('done'); }
-    catch { setErr({ net: t.eNet }); setState('ask'); }
+    try { await sendAnswer({ name: f.name.trim(), phone: '+237' + digits, attending: f.ans === 'yes', ceremonies: f.ans === 'yes' ? f.on : [], guests: f.ans === 'yes' ? f.count : 0, message: f.msg.trim(), lang, website: e.target.elements.website.value }); setState('done'); }
+    catch (x) { setErr({ net: x.status === 429 ? all.busy : t.eNet }); setState('ask'); }
   };
   const E = ({ k }) => err[k] ? <span className="err" role="alert" id={'e-' + k}>{err[k]}</span> : null;
   return (
     <section id="rsvp" className="deep">
       <div className="wrap split form-split">
         <div><Over light>{t.over}</Over><Title gold>{t.title}</Title><p className="lead light">{t.text}</p>{wedding.rsvpDeadline && <p className="tip"><Star />{t.before} {wedding.rsvpDeadline[lang]}</p>}
-          <div className="calls"><p>{t.call}</p>{wedding.contacts.map((n) => <a key={n} href={'tel:+237' + n}><Phone size={18} />{spaced(n)}</a>)}</div></div>
+          <div className="calls"><p>{t.call}</p>{wedding.contacts.map((n) => <div key={n}><a href={'tel:+237' + n}><Phone size={18} />{spaced(n)}</a><a className="wa" target="_blank" rel="noreferrer" aria-label={'WhatsApp ' + spaced(n)} href={`https://wa.me/237${n}?text=${encodeURIComponent(t.wa)}`}><MessageCircle size={20} /></a></div>)}</div></div>
         <Rise className="panel">
           <AnimatePresence mode="wait" initial={false}>
             {state === 'done' ? (
@@ -307,6 +310,7 @@ export function Rsvp() {
                     <div className="count"><span>{t.count}</span><div><button type="button" aria-label={t.less} disabled={f.count < 2} onClick={() => set({ count: f.count - 1 })}><Minus size={17} /></button><output>{f.count}</output><button type="button" aria-label={t.more} disabled={f.count > 9} onClick={() => set({ count: f.count + 1 })}><Plus size={17} /></button></div></div>
                   </motion.div>)}</AnimatePresence>
                 <label htmlFor="r-msg"><span>{t.msg}</span><textarea id="r-msg" rows="3" maxLength="600" placeholder={t.msgPh} value={f.msg} onChange={(e) => set({ msg: e.target.value })} /></label>
+                <Trap />
                 <E k="net" />
                 <button className="btn gold wide" disabled={state === 'sending'}>{state === 'sending' ? t.sending : t.send}</button>
               </motion.form>
@@ -338,27 +342,57 @@ export function Gifts() {
 }
 
 const faces = ['❤️', '😍', '🙏', '🎉', '👏'];
+const shelf = isDemo ? 'book-preview' : 'book';
+
 export function Book() {
-  const t = useT().book;
-  const [list, setList] = useState(() => load('words', []));
-  const [name, setName] = useState(''), [msg, setMsg] = useState(''), [err, setErr] = useState(false);
-  const keep = (l) => { setList(l); save('words', l); };
-  const send = (e) => { e.preventDefault(); if (!name.trim() || !msg.trim()) { setErr(true); return; } keep([{ id: Date.now(), name: name.trim(), msg: msg.trim(), re: {} }, ...list]); post('words-out', { name: name.trim(), message: msg.trim() }).catch(() => {}); setName(''); setMsg(''); };
-  const react = (id, f) => keep(list.map((w) => { if (w.id !== id) return w; const re = { ...w.re }; if (re[f]) delete re[f]; else re[f] = 1; return { ...w, re }; }));
+  const all = useT(), t = all.book;
+  const [list, setList] = useState(() => load(shelf, []));   // [{ id, name, message, reactions: { emoji: count } }]
+  const [mine, setMine] = useState(() => load('reactions', {})); // { id: [emoji] } chosen on this phone
+  const [name, setName] = useState(''), [msg, setMsg] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const keep = (l) => { setList(l); save(shelf, l); };
+  const refresh = useCallback(() => { if (!isDemo) call('GET', 'messages').then(keep).catch(() => {}); }, []);
+  useEffect(() => {
+    refresh();
+    const back = () => { if (!document.hidden) refresh(); };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [refresh]);
+
+  const send = async (e) => {
+    e.preventDefault();
+    const word = { name: name.trim(), message: msg.trim() };
+    if (word.name.length < 2 || !word.message) { setErr(t.error); return; }
+    setBusy(true);
+    try {
+      const made = isDemo ? { ...word, id: String(Date.now()), reactions: {} } : await call('POST', 'messages', { ...word, website: e.target.elements.website.value });
+      keep([made, ...list.filter((w) => w.id !== made.id)]);
+      setName(''); setMsg('');
+    } catch (x) { setErr(x.status === 429 ? all.busy : t.eNet); }
+    setBusy(false);
+  };
+  const react = (id, emoji) => {
+    const on = !mine[id]?.includes(emoji);
+    const paint = (yes) => {
+      setMine((v) => { const n = { ...v, [id]: [...(v[id] || []).filter((x) => x !== emoji), ...(yes ? [emoji] : [])] }; save('reactions', n); return n; });
+      setList((l) => l.map((w) => (w.id === id ? { ...w, reactions: { ...w.reactions, [emoji]: Math.max(0, (w.reactions[emoji] || 0) + (yes ? 1 : -1)) } } : w)));
+    };
+    paint(on);
+    if (!isDemo) call('PUT', `messages/${id}/reactions`, { emoji, device: device(), on }).catch(() => paint(!on));
+  };
   return (
     <section id="mots" className="white">
       <div className="wrap book">
         <div><Over>{t.over}</Over><Title>{t.title}</Title><p className="lead">{t.text}</p>
           <form className="card" onSubmit={send} noValidate>
-            <input id="b-name" aria-label={t.name} placeholder={t.name} value={name} onChange={(e) => { setName(e.target.value); setErr(false); }} />
-            <textarea id="b-msg" aria-label={t.msg} placeholder={t.msg} rows="4" maxLength="600" value={msg} onChange={(e) => { setMsg(e.target.value); setErr(false); }} />
-            <small className="tally">{msg.length}/600</small>{err && <span className="err" role="alert">{t.error}</span>}
-            <button className="btn gold wide"><Send size={16} />{t.send}</button>
+            <input id="b-name" maxLength="80" aria-label={t.name} placeholder={t.name} value={name} onChange={(e) => { setName(e.target.value); setErr(''); }} />
+            <textarea id="b-msg" aria-label={t.msg} placeholder={t.msg} rows="4" maxLength="600" value={msg} onChange={(e) => { setMsg(e.target.value); setErr(''); }} />
+            <small className="tally">{msg.length}/600</small>{err && <span className="err" role="alert">{err}</span>}<Trap />
+            <button className="btn gold wide" disabled={busy}><Send size={16} />{t.send}</button>
           </form></div>
         <ul className="words"><AnimatePresence initial={false}>
           {!list.length && <motion.li key="empty" layout className="word" exit={{ opacity: 0 }}><Quote size={26} /><p>{t.empty}</p><footer><b>{t.emptyBy}</b></footer></motion.li>}
-          {list.map((w, i) => <motion.li key={w.id} layout className={'word' + (i % 3 === 1 ? ' pale' : '')} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5, ease }}><Quote size={26} /><p>{w.msg}</p><footer><b>{w.name}</b></footer>
-            <div className="faces">{faces.map((f) => <button key={f} aria-pressed={!!w.re[f]} aria-label={`${t.react} ${f}`} onClick={() => react(w.id, f)}>{f}{w.re[f] ? <b>1</b> : null}</button>)}</div></motion.li>)}
+          {list.map((w, i) => <motion.li key={w.id} layout className={'word' + (i % 3 === 1 ? ' pale' : '')} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5, ease }}><Quote size={26} /><p>{w.message}</p><footer><b>{w.name}</b></footer>
+            <div className="faces">{faces.map((f) => <button key={f} aria-pressed={!!mine[w.id]?.includes(f)} aria-label={`${t.react} ${f}`} onClick={() => react(w.id, f)}>{f}{w.reactions[f] ? <b>{w.reactions[f]}</b> : null}</button>)}</div></motion.li>)}
         </AnimatePresence></ul>
       </div>
     </section>

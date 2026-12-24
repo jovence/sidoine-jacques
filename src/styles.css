@@ -106,7 +106,7 @@ input:not([type=radio],[type=checkbox]),textarea{width:100%;min-height:54px;bord
 .theme-tag{display:inline-block;font:400 44px/1 var(--hand);color:#fff;background:#8a060b;border-radius:14px;padding:12px 26px 8px;margin-top:22px}
 .gift.main{border-top:26px solid transparent;background:linear-gradient(#6a0a10,#6a0a10) padding-box,url(./assets/pagne.svg) 0 0/auto 90px border-box}
 .panel{border-top:24px solid transparent;background:linear-gradient(#fff,#fff) padding-box,url(./assets/pagne.svg) 0 0/auto 90px border-box}
-.calls{display:grid;gap:10px;margin-top:22px;max-width:360px}.calls a{display:flex;align-items:center;gap:12px;min-height:54px;padding:0 20px;border:1px solid #ffffff40;border-radius:99px;font:600 19px var(--caps);color:#fff}.calls svg{color:var(--gold2)}
+.calls{display:grid;gap:10px;margin-top:22px;max-width:360px}.calls div{display:flex;gap:8px}.calls a:first-child{flex:1}.calls .wa{padding:0;width:54px;justify-content:center;flex:none}.calls a{display:flex;align-items:center;gap:12px;min-height:54px;padding:0 20px;border:1px solid #ffffff40;border-radius:99px;font:600 19px var(--caps);color:#fff}.calls svg{color:var(--gold2)}
 .dock{border:0;box-shadow:0 0 0 1px #ffd3a855,0 22px 50px -14px #000b}.foot .pagne{--h:190px}.foot-end{padding-bottom:26px}.dock a[aria-current]{color:#2d0608}
 .cal-grid .trad{color:#2d0608;font-weight:700;position:relative}.cal-grid .trad::before{content:"";position:absolute;width:40px;height:40px;border-radius:50%;background:#e0854f}.cal-grid .trad span{position:relative}
 .hero-date strong{white-space:nowrap}
@@ -141,3 +141,4 @@ img.rose{height:auto;aspect-ratio:1;object-fit:contain}
 .calls p{color:#e6cfc4}
 @media(max-height:680px) and (orientation:portrait){.cover .mono.big{font-size:78px;margin:6px 0}.hair{margin:14px}.cover-date{margin-bottom:20px}.cover-note{margin-top:12px}.cover .pagne{--h:17svh}.cover .corner{width:112px;right:-38px;top:-36px}.cover .corner.two{width:92px;left:-40px;bottom:13svh}.cover-in{margin-bottom:14svh}}
 @media(max-height:500px) and (orientation:landscape){.cover .corner{width:150px}.cover .corner.two{width:120px}}
+.trap{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}

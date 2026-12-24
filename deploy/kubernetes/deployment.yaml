@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sidoine-jacques-api
+  labels: &labels
+    app.kubernetes.io/name: sidoine-jacques-api
+    app.kubernetes.io/part-of: sidoine-jacques
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 } # the new copy answers before the old one stops
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: sidoine-jacques-api
+  template:
+    metadata:
+      labels: *labels
+    spec:
+      automountServiceAccountToken: false
+      # imagePullSecrets: copy the block of the site's Deployment. Both images are in the same registry.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        - name: migrate # creates or updates the tables, then stops
+          image: &image sidoine-jacques-api
+          command: ["node", "dist/migrate.js"]
+          env:
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: sidoine-jacques-api, key: DATABASE_URL } }
+          resources: &small
+            requests: { cpu: 50m, memory: 96Mi }
+            limits: { memory: 256Mi }
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+      containers:
+        - name: api
+          image: *image
+          ports: [{ name: http, containerPort: 8080 }]
+          envFrom:
+            - secretRef: { name: sidoine-jacques-api }
+          env:
+            - { name: PUBLIC_ORIGIN, value: "https://sidoine-jacques.helonyxe.com" }
+            - { name: TRUST_PROXY, value: "1" } # step 6 of docs/INFRASTRUCTURE.md
+          startupProbe:
+            httpGet: { path: /api/health/live, port: http }
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /api/health/live, port: http }
+            periodSeconds: 20
+          readinessProbe:
+            httpGet: { path: /api/health/ready, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 6
+          resources: *small
+          securityContext: *locked
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: { sizeLimit: 32Mi } }]
