@@ -204,6 +204,7 @@ function Sheet({ guest, stale, live, onClose, onStale, refresh }) {
         {!isNew && guest.message && <blockquote>{guest.message}</blockquote>}
         {!isNew && live.status !== 'not_coming' && <Decision guest={live} seen={seen} busy={busy} act={act} />}
         {!isNew && live.status === 'not_coming' && cancelled(live) && <p className="hint-line">{dropped}</p>}
+        {!isNew && live.status === 'not_coming' && live.notice_kind === 'accepted' && live.notice_state === 'sent' && <p className="hint-line">Message transmis à WhatsApp : une invitation était déjà partie pour ce numéro.</p>}
         {refused && <p className="err" role="alert">{refused}</p>}
         {isNew && <p className="hint-line">Les invités que vous ajoutez sont acceptés d’office. Aucun message ne leur est envoyé.</p>}
         <label>Nom<input value={f.name} maxLength="80" autoComplete="off" onChange={(e) => set({ name: e.target.value })} /></label>

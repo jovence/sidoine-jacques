@@ -206,6 +206,14 @@ test('one message per tick', async () => {
   assert.equal(mock.calls.length, 2);
 });
 
+test('the numbers of the browser tests are never handed to NKUL', async () => {
+  const { id } = await rsvp({ phone: '+237600123456' });
+  await act(id, 'accept');
+  await sender.tick();
+  const [note] = await notes();
+  assert.deepEqual([note.state, note.nkul_id, mock.calls.length], ['sent', null, 0]);
+});
+
 test('a number without WhatsApp fails at once, and the key is nowhere to be seen', async () => {
   const { id } = await rsvp();
   await act(id, 'accept');

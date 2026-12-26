@@ -4,6 +4,8 @@ import { Db, type Query } from './db.js';
 import { type Decision, notice } from './notice-texts.js';
 
 const EVERY = 5_000, TIMEOUT = 10_000, ATTEMPTS = 8, HOUR = 3_600_000;
+/** No Cameroonian number starts with 600: the browser tests use these, also against the real site, so nothing is sent to them. */
+const TEST_NUMBER = /^\+237600\d{6}$/;
 const LEASE_SECONDS = 60; // well beyond TIMEOUT: a message whose sender died is taken again after this
 const WAIT_MINUTES = [1, 5, 30, 120, 360]; // the last one repeats
 const REFUSED_WAIT = 15 * 60; // a refused key: once it is corrected the messages leave within a quarter of an hour
@@ -118,6 +120,7 @@ export class NkulService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** Only a short code comes back from a failure: never the key, never what NKUL answered. */
   private async send({ id, guest_id, phone, body }: Due): Promise<Outcome> {
+    if (TEST_NUMBER.test(phone)) return { id: null };
     try {
       const res = await fetch(`${this.url}/messages`, {
         method: 'POST',

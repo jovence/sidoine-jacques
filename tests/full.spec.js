@@ -1,5 +1,6 @@
 // The whole journey with the real server and database: a guest asks for an invitation, the couple accept it.
-// The number used below exists nowhere, so no WhatsApp message can reach anyone.
+// The numbers used below start with 600, which no Cameroonian number does: the API never hands them to NKUL,
+// so no WhatsApp message can reach anyone.
 // Needs the API running and the site built with VITE_API_URL=/api. See README.md, "Tests".
 import { expect, test } from '@playwright/test';
 
@@ -7,9 +8,10 @@ const password = process.env.FULL_TEST_PASSWORD;
 test.skip(!password, 'Set FULL_TEST_PASSWORD to the password of the running API');
 test.describe.configure({ mode: 'serial', retries: 0 });
 
-// No Cameroonian number starts with 60, so this can never touch the answer of a real guest.
+// No Cameroonian number starts with 600, so this can never touch the answer of a real guest.
 const stamp = Date.now().toString().slice(-8);
-const guest = `Marie Essai ${stamp}`, phone = `60${stamp.slice(-7)}`, privateWord = `Vivement le gala ${stamp}`, publicWord = `Que Dieu vous bénisse ${stamp}`;
+const testNumber = (n) => `600${String((Number(stamp.slice(-6)) + n) % 1e6).padStart(6, '0')}`;
+const guest = `Marie Essai ${stamp}`, phone = testNumber(0), privateWord = `Vivement le gala ${stamp}`, publicWord = `Que Dieu vous bénisse ${stamp}`;
 
 async function openInvitation(page) {
   await page.goto('/');
@@ -73,7 +75,7 @@ test('the couple accept the request', async ({ page }) => {
 });
 
 test('an answer that changed under an open sheet is never acted on', async ({ page }) => {
-  const name = `Paul Essai ${stamp}`, number = `+23760${String((Number(stamp.slice(-7)) + 1) % 1e7).padStart(7, '0')}`;
+  const name = `Paul Essai ${stamp}`, number = `+237${testNumber(1)}`;
   const answers = async (attending, guests) => expect((await page.request.post('/api/rsvp', { data: { name, phone: number, attending, guests, message: '', lang: 'fr' } })).ok()).toBe(true);
   await answers(true, 2);
   await enter(page);
@@ -125,7 +127,7 @@ test('an answer that changed under an open sheet is never acted on', async ({ pa
 });
 
 test('two phones cannot undo each other’s decision', async ({ page, browser }) => {
-  const name = `Luc Essai ${stamp}`, number = `+23760${String((Number(stamp.slice(-7)) + 2) % 1e7).padStart(7, '0')}`;
+  const name = `Luc Essai ${stamp}`, number = `+237${testNumber(2)}`;
   expect((await page.request.post('/api/rsvp', { data: { name, phone: number, attending: true, guests: 2, message: '', lang: 'fr' } })).ok()).toBe(true);
   const context = await browser.newContext(), other = await context.newPage();
   const openSheet = async (p) => {

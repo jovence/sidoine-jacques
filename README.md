@@ -75,6 +75,8 @@ This starts the site, the API and a PostgreSQL. Both images are multi-stage, run
     npm run build && npm test                 # the site alone
     cd api && TEST_DATABASE_URL=postgresql://user:password@localhost:5432/wedding_test npm test
 
+Its guests have numbers starting with 600 (`+237600…`). The API never sends to them, so the journey can also run against the real site.
+
 The whole journey, with the API running on port 8081 for `PUBLIC_ORIGIN=http://localhost:4173`:
 
     VITE_API_URL=/api npm run build && FULL_TEST_PASSWORD=the-couple-password npx playwright test tests/full.spec.js

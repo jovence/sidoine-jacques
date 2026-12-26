@@ -2,6 +2,9 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: 'tests',
+  // A site that is already online is reached over the real network, which can be slow.
+  timeout: process.env.BASE_URL ? 120_000 : 30_000,
+  expect: { timeout: process.env.BASE_URL ? 30_000 : 5_000 },
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['junit', { outputFile: 'test-results/junit.xml' }]] : 'list',
   use: {
