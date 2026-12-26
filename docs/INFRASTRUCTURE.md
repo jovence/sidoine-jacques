@@ -63,7 +63,7 @@ Work through the steps in order. Each step ends with a check: do not go on until
 | Name | Secret | Value |
 | --- | --- | --- |
 | `DATABASE_URL` | yes | `postgresql://wedding_app:DB_PASSWORD@DB_HOST:5432/wedding` |
-| `COUPLE_PASSWORD` | yes | The password the couple type at `/maries/`. At least 12 characters. |
+| `COUPLE_PASSWORD` | yes | The password the couple type at `/maries/`. At least 6 characters, no other rule: keep it easy to type. |
 | `SESSION_SECRET` | yes | At least 32 random characters. Signs the session cookie. |
 | `NKUL_API_KEY` | yes | Key for WhatsApp messages. See "WhatsApp (NKUL)". Without it the API starts, warns once, and messages wait. |
 | `NKUL_URL` | no | Optional, default `https://nkul.helonyxe.com/v1` |
@@ -118,7 +118,7 @@ set +o history                              # keep these lines out of the shell 
 umask 077
 DB_PASSWORD=$(openssl rand -hex 24)         # letters and digits only, so it is safe inside a URL
 SESSION_SECRET=$(openssl rand -hex 32)
-COUPLE_PASSWORD="$(openssl rand -hex 2)-$(openssl rand -hex 2)-$(openssl rand -hex 2)-$(openssl rand -hex 2)"
+COUPLE_PASSWORD="<six or more characters the couple can remember: ask Jodev>"
 ```
 
 Then run this as the PostgreSQL administrator. `ADMIN_PSQL` stands for the way you open psql here, for example `sudo -u postgres psql`, or `kubectl exec -i -n databases postgres-0 -- psql -U postgres`.

@@ -52,7 +52,7 @@ export function readConfig(): Config {
   if (!/^https?:\/\/[^/]+$/.test(origin)) throw new Error('PUBLIC_ORIGIN must look like https://example.com, with no path and no final slash');
   return {
     databaseUrl: databaseUrl(),
-    couplePassword: need('COUPLE_PASSWORD', 12),
+    couplePassword: need('COUPLE_PASSWORD', 6),
     sessionSecret: need('SESSION_SECRET', 32),
     publicOrigin: origin,
     port: whole('PORT', 8080),

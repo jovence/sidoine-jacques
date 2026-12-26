@@ -547,3 +547,14 @@ test('a silent decision cancels the message still waiting', async () => {
   assert.equal(mock.calls.length, 0);
   assert.ok((await notes()).every((r) => r.state === 'failed'));
 });
+
+test('the couple password only needs six characters, and no other rule', () => {
+  const env = { DATABASE_URL: 'postgresql://x', SESSION_SECRET: 's'.repeat(40), PUBLIC_ORIGIN: 'https://wedding.test' };
+  const was = { ...process.env };
+  try {
+    Object.assign(process.env, env, { COUPLE_PASSWORD: 'abc123' });
+    assert.equal(readConfig().couplePassword, 'abc123');
+    process.env.COUPLE_PASSWORD = 'amour';
+    assert.throws(() => readConfig(), /COUPLE_PASSWORD is missing or shorter than 6/);
+  } finally { for (const k of Object.keys(env).concat('COUPLE_PASSWORD')) { if (k in was) process.env[k] = was[k]; else delete process.env[k]; } }
+});
