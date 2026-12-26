@@ -258,7 +258,7 @@ function Lightbox({ index, onMove, onClose }) {
   );
 }
 
-const blank = { name: '', tel: '', ans: '', on: ['trad', 'civil', 'church', 'party'], count: 1, msg: '' };
+const blank = { name: '', tel: '', ans: '', count: 1, msg: '' };
 // A field people never see. Robots fill it in, and the server then ignores them.
 const Trap = () => <input className="trap" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />;
 
@@ -274,11 +274,10 @@ export function Rsvp() {
     if (f.name.trim().length < 3) er.name = t.eName;
     if (!/^6\d{8}$/.test(digits)) er.tel = t.eTel;
     if (!f.ans) er.ans = t.eAns;
-    if (f.ans === 'yes' && !f.on.length) er.on = t.eWhich;
     setErr(er);
-    if (Object.keys(er).length) { document.getElementById({ name: 'r-name', tel: 'r-tel', ans: 'r-yes', on: 'r-civil' }[Object.keys(er)[0]])?.focus(); return; }
+    if (Object.keys(er).length) { document.getElementById({ name: 'r-name', tel: 'r-tel', ans: 'r-yes' }[Object.keys(er)[0]])?.focus(); return; }
     setState('sending');
-    try { await sendAnswer({ name: f.name.trim(), phone: '+237' + digits, attending: f.ans === 'yes', ceremonies: f.ans === 'yes' ? f.on : [], guests: f.ans === 'yes' ? f.count : 0, message: f.msg.trim(), lang, website: e.target.elements.website.value }); setState('done'); }
+    try { await sendAnswer({ name: f.name.trim(), phone: '+237' + digits, attending: f.ans === 'yes', guests: f.ans === 'yes' ? f.count : 0, message: f.msg.trim(), lang, website: e.target.elements.website.value }); setState('done'); }
     catch (x) { setErr({ net: x.status === 429 ? all.busy : t.eNet }); setState('ask'); }
   };
   const E = ({ k }) => err[k] ? <span className="err" role="alert" id={'e-' + k}>{err[k]}</span> : null;
@@ -292,8 +291,8 @@ export function Rsvp() {
             {state === 'done' ? (
               <motion.div key="done" className="done" role="status" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
                 <motion.span className="tick" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 16, delay: 0.1 }}>{f.ans === 'no' ? <Heart size={30} /> : <Check size={34} />}</motion.span>
-                <p className="script">{f.ans === 'no' ? t.okNo : t.okYes}, {f.name.trim().split(/\s+/)[0]}</p><p>{t.okText}</p>
-                {f.ans === 'yes' && <ul>{f.on.map((c) => <li key={c}><Check size={16} />{all.cer[c]}</li>)}<li><User size={16} />{f.count}</li></ul>}
+                <p className="script">{f.ans === 'no' ? t.okNo : t.okYes}, {f.name.trim().split(/\s+/)[0]}</p><p>{f.ans === 'no' ? t.okText : t.okAsk}</p>
+                {f.ans === 'yes' && <ul><li><User size={16} />{f.count}</li></ul>}
                 {isDemo && <small>{t.demo}</small>}
                 <button className="btn plain" onClick={() => setState('ask')}>{t.edit}</button>
               </motion.div>
@@ -306,13 +305,12 @@ export function Rsvp() {
                 <fieldset><legend>{t.will}</legend><div className="two">{[['yes', t.yes], ['no', t.no]].map(([v, l]) => <label key={v} className={'opt' + (f.ans === v ? ' on' : '')}><input type="radio" id={'r-' + v} name="ans" checked={f.ans === v} onChange={() => set({ ans: v })} />{l}<i /></label>)}</div><E k="ans" /></fieldset>
                 <AnimatePresence initial={false}>{f.ans === 'yes' && (
                   <motion.div className="more" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.4, ease }}>
-                    <fieldset><legend>{t.which}</legend><div className="picks">{wedding.ceremonies.map(({ id }) => <label key={id} className={'pick' + (f.on.includes(id) ? ' on' : '')}><input type="checkbox" id={'r-' + id} checked={f.on.includes(id)} onChange={() => set({ on: wedding.ceremonies.map((c) => c.id).filter((c) => (c === id ? !f.on.includes(c) : f.on.includes(c))) })} /><Check size={15} />{all.cer[id]}</label>)}</div><E k="on" /></fieldset>
                     <div className="count"><span>{t.count}</span><div><button type="button" aria-label={t.less} disabled={f.count < 2} onClick={() => set({ count: f.count - 1 })}><Minus size={17} /></button><output>{f.count}</output><button type="button" aria-label={t.more} disabled={f.count > 9} onClick={() => set({ count: f.count + 1 })}><Plus size={17} /></button></div></div>
                   </motion.div>)}</AnimatePresence>
                 <label htmlFor="r-msg"><span>{t.msg}</span><textarea id="r-msg" rows="3" maxLength="600" placeholder={t.msgPh} value={f.msg} onChange={(e) => set({ msg: e.target.value })} /></label>
                 <Trap />
                 <E k="net" />
-                <button className="btn gold wide" disabled={state === 'sending'}>{state === 'sending' ? t.sending : t.send}</button>
+                <button className="btn gold wide" disabled={state === 'sending'}>{state === 'sending' ? t.sending : f.ans === 'no' ? t.sendNo : t.send}</button>
               </motion.form>
             )}
           </AnimatePresence>
@@ -332,7 +330,7 @@ export function Gifts() {
         <Over>{t.over}</Over><div className="title-row"><Title>{t.title}</Title><p className="lead">{t.text}</p></div>
         <div className="gifts">
           <Rise className="gift main" onPointerMove={glow}><span className="medal"><Wallet size={24} /></span><h3>{t.pot}</h3><p>{t.potText}</p>
-            <ul>{wedding.momo.map((m) => <li key={m.id}><span>{m.label}<b>{m.number || t.soon}</b></span>{m.number && <button className="btn gold small" onClick={() => doCopy(m)}>{done === m.id ? <Check size={15} /> : <Copy size={15} />}{done === m.id ? t.copied : t.copy}</button>}</li>)}</ul></Rise>
+            <ul>{wedding.momo.map((m) => <li key={m.id}><span>{m.label}<b>{m.number || t.soon}</b>{m.name && <em>{m.name}</em>}</span>{m.number && <button className="btn gold small" onClick={() => doCopy(m)}>{done === m.id ? <Check size={15} /> : <Copy size={15} />}{done === m.id ? t.copied : t.copy}</button>}</li>)}</ul></Rise>
           {[[Gift, t.hand, t.handText, 'coconut', '50% 65%'], [HandHeart, t.here, t.hereText, 'heart-mono', '45% 42%']].map(([I, h, p, img, pos], i) => (
             <Rise key={h} className="gift" delay={0.1 + i * 0.1}><img loading="lazy" src={photo(img)} style={{ objectPosition: pos }} alt="" /><div><span className="medal"><I size={22} /></span><h3>{h}</h3><p>{p}</p></div></Rise>))}
         </div>

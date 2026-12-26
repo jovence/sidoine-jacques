@@ -1,7 +1,9 @@
 // Every fact about the wedding lives here, taken from the paper invitation.
 export const wedding = {
   date: '2027-01-16T09:00:00+01:00',
-  music: './melodie.mp3', // original placeholder melody, replace with the couple's song
+  music: './melodie.m4a', // the couple's song
+  musicFrom: 15, // seconds: where playback starts, a few seconds of beat before the voice (try ?from=18 in the address to test)
+  musicLoop: 18, // seconds: where it comes back to when the song ends, so the beat is heard only once
   rsvpDeadline: { fr: '3 janvier 2027', en: '3 January 2027' },
   // at = [latitude, longitude], from Google Maps; site = the name on the map pin. cal = start/end for the guests' calendars; the ends are estimates.
   ceremonies: [
@@ -11,8 +13,8 @@ export const wedding = {
     { id: 'party', day: 'sat', time: '20:00', at: [2.9357536, 9.9109799], cal: '20270116T200000/20270117T020000', place: 'Salle des fêtes du Centre pastoral', area: { fr: 'Centre pastoral Saint-Joseph, Kribi', en: 'Centre pastoral Saint-Joseph, Kribi' } },
   ],
   momo: [
-    { id: 'mtn', label: 'MTN MoMo', number: null, name: null },
-    { id: 'orange', label: 'Orange Money', number: null, name: null },
+    { id: 'mtn', label: 'MTN MoMo', number: '679737533', name: 'Jacques MBOURI' },
+    { id: 'orange', label: 'Orange Money', number: '699127903', name: 'Sidoine NGUIONZA' },
   ],
   contacts: ['699127903', '696561500'], // { name: '...', phone: '6XXXXXXXX' }
   gallery: [

@@ -42,6 +42,7 @@ spec:
         - name: api
           image: *image
           ports: [{ name: http, containerPort: 8080 }]
+          # The Secret must also hold NKUL_API_KEY (WhatsApp). An env NKUL_URL may be added below; it is optional.
           envFrom:
             - secretRef: { name: sidoine-jacques-api }
           env:

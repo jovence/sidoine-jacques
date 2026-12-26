@@ -32,10 +32,12 @@ test('the reply form refuses gaps, then accepts an answer', async ({ page }) => 
   await page.fill('#r-name', 'Marie Ngono');
   await page.fill('#r-tel', '699 12 34 56');
   await page.check('#r-yes');
-  await page.uncheck('#r-civil');
+  await expect(page.locator('.panel input[type=checkbox]')).toHaveCount(0);
+  await expect(page.locator('.panel .wide')).toHaveText('Demander mon invitation');
   await page.locator('.panel .wide').click();
-  await expect(page.locator('.done')).toContainText('Marie');
-  await expect(page.locator('.done')).not.toContainText('Célébration civile');
+  await expect(page.locator('.done')).toContainText('Demande transmise, Marie');
+  await expect(page.locator('.done')).toContainText('vous répondront sur WhatsApp');
+  await expect(page.locator('.done li')).toHaveText('1');
 });
 
 test('the gallery viewer opens, moves and closes', async ({ page }) => {

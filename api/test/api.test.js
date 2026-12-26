@@ -38,7 +38,7 @@ test('migrations run once, and refuse a file that changed', async () => {
   assert.deepEqual(lines, ['database is up to date', 'database is up to date']);
   await db.query(`update schema_migrations set checksum = 'x'`);
   await assert.rejects(migrate(url, () => {}), /was changed after/);
-  await db.query('delete from schema_migrations; drop table message_reactions, messages, rsvp_history, guest_ceremonies, guests');
+  await db.query('delete from schema_migrations; drop table message_reactions, messages, notifications, rsvp_history, guest_ceremonies, guests');
   await migrate(url, () => {});
 });
 
@@ -63,8 +63,8 @@ test('an answer is saved, and the reply gives nothing away', async () => {
   assert.deepEqual(r.body, { ok: true });
   const { body } = await call('GET', '/couple/overview', undefined, await login());
   assert.equal(body.guests.length, 1);
-  const { name, phone, attending, guests, ceremonies, message, source, changes } = body.guests[0];
-  assert.deepEqual({ name, phone, attending, guests, ceremonies, message, source, changes }, { name: 'Marie Ngono', phone: '+237699123456', attending: true, guests: 2, ceremonies: ['civil', 'party'], message: 'Félicitations !', source: 'site', changes: 0 });
+  const { name, phone, attending, guests, message, source, changes } = body.guests[0];
+  assert.deepEqual({ name, phone, attending, guests, message, source, changes }, { name: 'Marie Ngono', phone: '+237699123456', attending: true, guests: 2, message: 'Félicitations !', source: 'site', changes: 0 });
 });
 
 test('the same number answering again replaces the answer and keeps the old one', async () => {
@@ -74,21 +74,21 @@ test('the same number answering again replaces the answer and keeps the old one'
   assert.deepEqual(r.body, { ok: true });
   const me = await login();
   const { guests: [g], summary } = (await call('GET', '/couple/overview', undefined, me)).body;
-  assert.deepEqual([g.attending, g.guests, g.ceremonies, g.changes], [false, 0, [], 1]);
+  assert.deepEqual([g.attending, g.guests, g.changes], [false, 0, 1]);
   assert.deepEqual([summary.answers, summary.people, summary.absent], [1, 0, 1]);
   const history = (await call('GET', `/couple/guests/${g.id}/history`, undefined, me)).body;
-  assert.deepEqual([history.length, history[0].answer.guests, history[0].answer.ceremonies], [1, 2, ['civil', 'party']]);
+  assert.deepEqual([history.length, history[0].answer.guests], [1, 2]);
 });
 
 test('ten answers at once from one number leave one guest', async () => {
   const all = await Promise.all(Array.from({ length: 10 }, (_, i) => call('POST', '/rsvp', { ...yes, guests: i + 1 })));
   assert.ok(all.every((r) => r.status === 200));
   assert.equal((await db.query('select count(*)::int n from guests')).rows[0].n, 1);
-  assert.equal((await db.query('select count(*)::int n from guest_ceremonies')).rows[0].n, 2);
+  assert.equal((await db.query('select count(*)::int n from guest_ceremonies')).rows[0].n, 4);
 });
 
 test('wrong answers are refused', async () => {
-  for (const bad of [{ name: 'M' }, { name: ' \u0000 ' }, { name: 'x'.repeat(81) }, { phone: '699123456' }, { phone: null }, { phone: '+237abc' }, { attending: 'yes' }, { ceremonies: ['brunch'] }, { ceremonies: ['civil', 'civil'] }, { guests: 21 }, { guests: 1.5 }, { guests: -1 }, { message: 'x'.repeat(601) }, { lang: 'de' }])
+  for (const bad of [{ name: 'M' }, { name: ' \u0000 ' }, { name: 'x'.repeat(81) }, { phone: '699123456' }, { phone: null }, { phone: '+237abc' }, { attending: 'yes' }, { guests: 21 }, { guests: 1.5 }, { guests: -1 }, { message: 'x'.repeat(601) }, { lang: 'de' }])
     assert.equal((await call('POST', '/rsvp', { ...yes, ...bad }, { 'x-forwarded-for': '10.9.9.9' })).status, 400, JSON.stringify(bad));
   assert.equal((await db.query('select count(*)::int n from guests')).rows[0].n, 0);
   assert.equal((await call('POST', '/rsvp', { ...yes, message: 'x'.repeat(30_000) })).status, 413);
@@ -180,9 +180,10 @@ test('the couple add, correct and remove a guest who called', async () => {
   const id = added.body.id;
   assert.equal((await call('PUT', `/couple/guests/${id}`, { name: 'Maman Rose', phone: yes.phone, attending: true, ceremonies: [], guests: 1 }, me)).status, 409);
   const edited = await call('PUT', `/couple/guests/${id}`, { name: 'Maman Rose', phone: '+33612345678', attending: true, ceremonies: ['party', 'trad'], guests: 5 }, me);
-  assert.deepEqual([edited.status, edited.body.guests, edited.body.ceremonies, edited.body.changes], [200, 5, ['trad', 'party'], 1]);
+  assert.deepEqual([edited.status, edited.body.guests, edited.body.changes], [200, 5, 1]);
   const { summary } = (await call('GET', '/couple/overview', undefined, me)).body;
-  assert.deepEqual(summary, { answers: 3, coming: 3, people: 10, absent: 0, ceremonies: { trad: 5, civil: 2, church: 0, party: 7 } });
+  // The one who answered on the site still waits for the couple.
+  assert.deepEqual(summary, { answers: 3, coming: 2, people: 8, absent: 0, pending: 1, pending_people: 2, declined: 0 });
   assert.equal((await call('DELETE', `/couple/guests/${id}`, undefined, me)).status, 204);
   assert.equal((await call('PUT', `/couple/guests/${id}`, { name: 'Maman Rose', attending: false, ceremonies: [], guests: 0 }, me)).status, 404);
   assert.equal((await call('DELETE', '/couple/guests/abc', undefined, me)).status, 400);

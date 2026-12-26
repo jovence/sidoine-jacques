@@ -12,6 +12,7 @@ import { GuestsService } from './guests.service.js';
 import { HealthController } from './health.controller.js';
 import { LimitGuard } from './limit.js';
 import { MessagesService } from './messages.service.js';
+import { NkulService } from './nkul.service.js';
 import { PublicController } from './public.controller.js';
 
 @Module({})
@@ -20,7 +21,7 @@ export class AppModule {
     return {
       module: AppModule,
       controllers: [HealthController, PublicController, LoginController, CoupleController],
-      providers: [{ provide: CONFIG, useValue: config }, Db, GuestsService, MessagesService, Session, { provide: APP_GUARD, useClass: LimitGuard }],
+      providers: [{ provide: CONFIG, useValue: config }, Db, GuestsService, MessagesService, NkulService, Session, { provide: APP_GUARD, useClass: LimitGuard }],
     };
   }
 }

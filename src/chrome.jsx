@@ -48,7 +48,7 @@ export function Dock({ playing, onMusic }) {
       {items.map(([id, I]) => (
         <a key={id} href={'#' + id} aria-label={t[id]} aria-current={here === id ? 'true' : undefined}>
           {here === id && <motion.i layoutId="dock" transition={{ type: 'spring', stiffness: 380, damping: 32 }} />}<I size={20} /><span>{t[id]}</span></a>))}
-      {onMusic && <button className={'music' + (playing ? ' on' : '')} onClick={onMusic} aria-label={playing ? all.music.off : all.music.on}><b aria-hidden="true"><i /><i /><i /><i /></b></button>}
+      {onMusic && <button className={'music' + (playing ? ' on' : '')} onClick={onMusic} aria-label={playing ? all.music.off : all.music.on}><b aria-hidden="true"><i /><i /><i /><i /><i /></b></button>}
     </nav>
   );
 }

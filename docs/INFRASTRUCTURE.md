@@ -2,6 +2,19 @@
 
 You are the agent that manages the Helonyxe server, its Kubernetes cluster and the repository `helonyxe/helonyxe-gitops`. The site `https://sidoine-jacques.helonyxe.com` is already online. Your job is to add its API, its database and its private page, without interrupting the site.
 
+**Read first: nothing on the server is changed by hand** (`/home/jodev/Desktop/projects/in/AGENTS.md`). Secrets go into Ansible Vault in `helonyxe-platform` (`app_runtime_secrets`), databases are declared in `app_postgres_databases` and created by `playbooks/app-databases.yml`, manifests change only through `helonyxe-gitops`. Commands below that run `psql`, `kubectl create`, `apply`, `run` or `rollout restart`, or edit an Ingress by hand, are **superseded** by that rule. They are kept as history; follow the note above them instead. If something cannot be done that way, stop and ask Jodev.
+
+Order of a rollout. The GitOps manifests need the API image's digest, which exists only once the code has been pushed and built:
+
+1. **Platform first:** the Vault secret (with `NKUL_API_KEY`) and the Secret (step 2), the database through `app-databases.yml` (step 1), and the NetworkPolicy that lets the namespace `sidoine-jacques` reach `global-postgres` (it lives in `helonyxe-gitops`, `apps/helonyxe/data-services`).
+2. **Push** to GitHub `main`, with `VITE_API_URL` and `API_DEPLOY` not set. The mirror copies it to GitLab, and the pipeline builds and scans the API and site images.
+3. **Read the API digest** in the log of `api_build_image` (step 3).
+4. **One GitOps merge request:** API Deployment and Service, the `/api` rule of the HTTPRoute, the API's NetworkPolicies including egress to NKUL, and the backup (steps 4, 5 and 9).
+5. **Argo CD syncs; verify the API** (checks of steps 4, 5 and 6).
+6. **Only then** set `VITE_API_URL=/api` and `API_DEPLOY=true` and rebuild the site (step 7).
+
+**Never deploy the site with `VITE_API_URL` before the new API is live.** The new public form no longer sends `ceremonies`, which the previous API version rejects with 400: guests could not reply. The same applies when rolling the API back: roll the site back first.
+
 Work through the steps in order. Each step ends with a check: do not go on until it passes. If one fails and the table at the end does not explain it, stop and report the exact error to Jodev.
 
 **The wedding is on 15 and 16 January 2027 and guests must answer by 3 January 2027.** Finish before the link is sent to them.
@@ -30,6 +43,7 @@ Work through the steps in order. Each step ends with a check: do not go on until
                         |                        /         the invitation
               PostgreSQL (exists)                /maries/  the couple's private page
               database "wedding"
+              and, over HTTPS, nkul.helonyxe.com  (WhatsApp messages)
 ```
 
 | Item | Value |
@@ -42,7 +56,7 @@ Work through the steps in order. Each step ends with a check: do not go on until
 | Program running | `GET /api/health/live` |
 | Ready for guests | `GET /api/health/ready`, which also checks the database and its tables |
 | Memory | about 100 MB |
-| Outgoing connections | PostgreSQL only |
+| Outgoing connections | PostgreSQL, and HTTPS to `nkul.helonyxe.com` |
 
 ### Settings
 
@@ -51,6 +65,8 @@ Work through the steps in order. Each step ends with a check: do not go on until
 | `DATABASE_URL` | yes | `postgresql://wedding_app:DB_PASSWORD@DB_HOST:5432/wedding` |
 | `COUPLE_PASSWORD` | yes | The password the couple type at `/maries/`. At least 12 characters. |
 | `SESSION_SECRET` | yes | At least 32 random characters. Signs the session cookie. |
+| `NKUL_API_KEY` | yes | Key for WhatsApp messages. See "WhatsApp (NKUL)". Without it the API starts, warns once, and messages wait. |
+| `NKUL_URL` | no | Optional, default `https://nkul.helonyxe.com/v1` |
 | `PUBLIC_ORIGIN` | no | `https://sidoine-jacques.helonyxe.com`, exactly, with no final slash |
 | `TRUST_PROXY` | no | Number of proxies in front of the API. Step 6. |
 | `PORT` | no | 8080 already in the image |
@@ -59,12 +75,13 @@ If a setting is missing or too short, the API stops at start and its log names t
 
 ### Tables
 
-You create an empty database. The API creates the tables itself: the init container `migrate` runs `node dist/migrate.js` before each start. It applies the files of `api/migrations/` once each, and two copies cannot run at the same time. **Never create or edit a table by hand.**
+You create an empty database. The API creates the tables itself: the init container `migrate` runs `node dist/migrate.js` before each start. It applies the files of `api/migrations/` (`001_init.sql`, `002_approval.sql`) once each, and two copies cannot run at the same time. **Never create or edit a table by hand.**
 
 | Table | Holds |
 | --- | --- |
-| `guests` | Name, phone, coming or not, number of people, private message |
-| `guest_ceremonies` | Which of the four ceremonies each guest attends |
+| `guests` | Name, phone, coming or not, status (`pending`, `accepted`, `declined`, `not_coming`), number of people, private message |
+| `guest_ceremonies` | Kept by the API. Accepted means every ceremony: nobody chooses them |
+| `notifications` | WhatsApp messages: queued, sent or failed. Deleted with their guest |
 | `rsvp_history` | Answers that were replaced |
 | `messages` | The guestbook, visible or hidden |
 | `message_reactions` | Reactions to guestbook messages |
@@ -91,6 +108,8 @@ Write down:
 **Check:** you know all four, and `curl -sI https://sidoine-jacques.helonyxe.com/ | head -1` answers `200`.
 
 ## Step 1. Create the database
+
+> **Superseded: do not create the database by hand.** In `helonyxe-platform`: put `DB_PASSWORD` (at least 16 characters, letters and digits) in the application's Vault entry, for example `vault_sidoine_jacques_api_env`, and add `{database: wedding, role: wedding_app, password: ...DB_PASSWORD}` to `app_postgres_databases`. Merge to `main`, then run `playbooks/app-databases.yml` from an up-to-date `main`, with `--check --diff` first. `DB_HOST` is `global-postgres.data-services.svc.cluster.local`, as for the other applications.
 
 PostgreSQL 13 or newer is needed. Open a shell on the machine that can administer it. The passwords are created in this shell and never displayed.
 
@@ -133,7 +152,11 @@ It prints `wedding_app|wedding`. The pod is removed at once.
 
 ## Step 2. Store the secret
 
-The Secret is named `sidoine-jacques-api`, in `NAMESPACE`, with exactly three keys. In the same shell as step 1:
+The Secret is named `sidoine-jacques-api`, in `NAMESPACE` (`sidoine-jacques`), with four keys: `DATABASE_URL`, `COUPLE_PASSWORD`, `SESSION_SECRET`, `NKUL_API_KEY`. `NKUL_URL` is optional and not secret.
+
+> **Superseded: do not create the Secret with `kubectl`.** Put the values in Ansible Vault and add a `sidoine-jacques-api` entry to `app_runtime_secrets` in `helonyxe-platform`, built like the existing ones (`DB_PASSWORD` is used to build `DATABASE_URL` and is the same value as in step 1). Merge to `main`, then run `playbooks/argocd.yml` with `--check --diff` first. Check mode skips the step that applies Secrets, so compare the rendered Secret with the live one before applying.
+
+The old commands, in the same shell as step 1:
 
 ```bash
 kubectl create secret generic sidoine-jacques-api -n NAMESPACE --dry-run=client -o yaml \
@@ -153,11 +176,11 @@ Then remove the traces:
 shred -u /dev/shm/sidoine-api-secret.yaml; unset DB_PASSWORD SESSION_SECRET COUPLE_PASSWORD; set -o history
 ```
 
-**Check:** `kubectl get secret sidoine-jacques-api -n NAMESPACE -o json | jq '.data | keys'` lists `COUPLE_PASSWORD`, `DATABASE_URL` and `SESSION_SECRET`. The kubectl command shows names only.
+**Check:** `kubectl get secret sidoine-jacques-api -n NAMESPACE -o json | jq '.data | keys'` lists `COUPLE_PASSWORD`, `DATABASE_URL`, `NKUL_API_KEY` and `SESSION_SECRET`. Look at the names only, never the values.
 
 ## Step 3. Find the image
 
-Every push to `main` builds the image. In GitLab, project `wedding3922252/sidoine-jacques`, open the latest pipeline of `main`. The jobs `api_tests`, `api_build_image` and `api_trivy_image` must be green. The log of `api_build_image` ends with:
+Every push to GitHub `main`, mirrored to GitLab, builds the image. In GitLab, project `wedding3922252/sidoine-jacques`, open the latest pipeline of `main`. The jobs `api_tests`, `api_build_image` and `api_trivy_image` must be green. The log of `api_build_image` ends with:
 
 ```
 published registry.gitlab.com/wedding3922252/sidoine-jacques/api@sha256:...
@@ -175,7 +198,7 @@ Copy `deployment.yaml` and `service.yaml` from `deploy/kubernetes/` into `helony
 2. In `api-deployment.yaml`, copy the site's `imagePullSecrets` if it has one. The image is in the same registry project, so the same access works.
 3. Copy any label, annotation or limit that the other applications must carry, and run `python3 scripts/validate-manifests.py` if that script exists.
 4. If the overlay uses `labels` with `includeSelectors: true` or `commonLabels`, check that the selector of the API's Service matches only the API's pod, and that the site's Service does not match it.
-5. If the namespace has NetworkPolicies, allow: Ingress controller to the API on 8080, API to PostgreSQL on 5432, API to DNS.
+5. This cluster uses NetworkPolicies and the Gateway API. Allow: the gateway (namespace `gateway-system`) to the API on 8080; egress from the API to PostgreSQL (namespace `data-services`) on 5432, to DNS, and HTTPS (443) to `nkul.helonyxe.com`; and, in `apps/helonyxe/data-services`, ingress on `global-postgres` from the namespace `sidoine-jacques`. The site's own policy selects only the site's pods. NKUL runs on this same cluster, so a rule written for its public address may not match: check after the rollout that a message leaves.
 6. In `apps/helonyxe/sidoine-jacques/overlays/production`, set the image. The name must be `sidoine-jacques-api`, because the pipeline updates that name later:
 
 ```bash
@@ -189,7 +212,7 @@ Commit, push, let Argo CD sync.
 
 ```bash
 kubectl rollout status deploy/sidoine-jacques-api -n NAMESPACE --timeout=180s
-kubectl logs deploy/sidoine-jacques-api -n NAMESPACE -c migrate     # applied 001_init.sql, database is up to date
+kubectl logs deploy/sidoine-jacques-api -n NAMESPACE -c migrate     # applied 001_init.sql and 002_approval.sql, database is up to date
 kubectl port-forward -n NAMESPACE svc/sidoine-jacques-api 9080:80 & sleep 2
 curl -s localhost:9080/api/health/ready; kill %1                     # {"status":"ok"}
 ```
@@ -201,6 +224,8 @@ The site has not changed for anybody at this point.
 **Nothing to do in DNS and nothing to do for the certificate:** the name `sidoine-jacques.helonyxe.com` already points to this Ingress and already has HTTPS. You only add one path to the route that exists.
 
 The path must reach the API whole: `/api/health/live` stays `/api/health/live`. Do not strip `/api` and do not rewrite.
+
+> **This cluster uses a Gateway API `HTTPRoute`:** make the change below marked *Gateway API HTTPRoute*, in `helonyxe-gitops`. The Ingress and Traefik variants are superseded, kept as history.
 
 **Standard Ingress** (nginx, Traefik and others). In the site's Ingress, under the same host, add `/api` before `/`:
 
@@ -278,13 +303,17 @@ Tick "Protect variable" only if `main` is a protected branch.
 - `VITE_API_URL` makes the site use the API. It is read when the image is built, so the site must be built again.
 - `API_DEPLOY` lets the job `api_deploy:gitops` update the API's image by itself at each push. Do not set it before step 4 is done.
 
+Do this only when the new API answers on `/api` (steps 4 to 6). Before that, or with a previous API version, guests' replies would be refused with 400.
+
 Then **Build, Pipelines, New pipeline** on `main`, and wait until `deploy:gitops` and `api_deploy:gitops` are green and Argo CD is synced.
 
 **Check:** `https://sidoine-jacques.helonyxe.com/maries/` shows a password field. If it says "Cette page s'ouvrira bientôt", the site was built without `VITE_API_URL`.
 
 ## Step 8. Test everything on the live site
 
-On a computer with Node 22, in a clone of this repository. The test makes one guest and one message with recognisable names, checks them on both sides, and deletes them.
+On a computer with Node 22, in a clone of this repository. The file has 9 tests per project (`phone` or `desktop`). It makes three guests ("Marie Essai", "Paul Essai" and "Luc Essai") and a guestbook message with recognisable names, **accepts two of them**, checks both sides, and deletes what it made.
+
+**Accepting queues a WhatsApp message.** With the live key the API really calls NKUL. The accepted guest's number starts with `+23760`, which no Cameroonian number does, so no person should receive it, but the attempt is made from the sending number and may show as failed. Prefer running this against a copy with an `nk_test_` key; on production, run it once, or skip it and check by hand with your own number.
 
 ```bash
 npm ci && npx playwright install chromium
@@ -293,7 +322,7 @@ BASE_URL=https://sidoine-jacques.helonyxe.com npx playwright test tests/full.spe
 unset FULL_TEST_PASSWORD
 ```
 
-**Check:** `6 passed`. If the test stops halfway, open `/maries/` and delete the guest "Marie Essai" and the message that contains "Que Dieu vous bénisse" followed by digits.
+**Check:** `9 passed`. If the test stops halfway, open `/maries/` and delete the guests "Marie Essai", "Paul Essai" and "Luc Essai", and the message that contains "Que Dieu vous bénisse" followed by digits.
 
 ## Step 9. Backups
 
@@ -302,6 +331,7 @@ If the server already saves every PostgreSQL database, check that `wedding` is i
 Otherwise add `deploy/kubernetes/backup.yaml` to GitOps as `api-backup.yaml`. It saves the database every night at 02:30, Cameroon time, and keeps 30 days. Set the image to the major version of the PostgreSQL server, or a newer one: `pg_dump` refuses a server newer than itself.
 
 ```bash
+# superseded: these two `create job` and `delete job` lines change the cluster by hand; wait for the nightly run instead
 kubectl create job -n NAMESPACE --from=cronjob/sidoine-jacques-backup backup-test
 kubectl wait -n NAMESPACE --for=condition=complete job/backup-test --timeout=120s
 kubectl logs -n NAMESPACE job/backup-test                               # one .dump file
@@ -316,7 +346,7 @@ To restore a copy: `pg_restore --clean --if-exists --no-owner --dbname "$DATABAS
 
 ## Step 10. Give the password to Jodev
 
-Jodev reads it himself, on the server. Do not send it.
+Jodev reads it himself, from Ansible Vault (`ansible-vault view`). Do not send it. The command below prints a secret and is superseded.
 
 ```bash
 kubectl get secret sidoine-jacques-api -n NAMESPACE -o jsonpath='{.data.COUPLE_PASSWORD}' | base64 -d; echo
@@ -328,15 +358,29 @@ Then report to Jodev: which steps passed, where PostgreSQL runs, how the secret 
 
 ---
 
+## WhatsApp (NKUL)
+
+The API sends through `POST https://nkul.helonyxe.com/v1/messages` with `Authorization: Bearer <key>`.
+
+- **Set the key:** Ansible Vault, then `app_runtime_secrets` (step 2). Never in Git, a chat or a log.
+- **Test or live:** an `nk_test_` key sends nothing, an `nk_live_` key really sends. Start with a test key.
+- **`sent`** means NKUL took the message: the dashboard says it was passed to WhatsApp ("transmis"). Delivery to the phone, and reading, are not tracked.
+- **Pace:** one message at a time, about every 5 seconds. A temporary failure is tried again later, up to 8 attempts in all.
+- **Refused key (401 or 403):** never given up. Retried after 1 minute, then 5, then every 15 minutes. The dashboard keeps showing "en attente", and the log warns at most once an hour. Correct the key in Vault, apply it and restart the API (see "Later"); the messages leave within a quarter of an hour.
+- **Failed:** the dashboard shows "Échec" with the reason on the guest, and a **Renvoyer** button that queues the message again.
+- **Risk:** WhatsApp can restrict a number that sends a lot or to people who do not know it. Send slowly and try with a few people first.
+
+---
+
 ## Later
 
-**Change the couple's password.** Change `COUPLE_PASSWORD` in the Secret, then restart the API (`kubectl rollout restart deploy/sidoine-jacques-api -n NAMESPACE`). Everybody is signed out.
+**Change the couple's password, or the NKUL key.** Change it in Ansible Vault and run the playbook of step 2. The API reads it at start only, so restart it through `helonyxe-gitops` (for example a changed annotation on the pod template), not with `kubectl rollout restart`. A new password signs everybody out.
 
 **Publish a new version.** Push to `main`. Nothing else.
 
-**Go back.** Revert the commit in `helonyxe-gitops`. To cut the API off completely: remove the variable `VITE_API_URL`, run the pipeline, then remove the API's files. The database stays.
+**Go back.** **Roll the site back first, then the API.** The new form sends no `ceremonies`, which the previous API version rejects with 400, so guests could not reply. So: remove the variables `VITE_API_URL` and `API_DEPLOY`, run the pipeline (or revert the site's image in `helonyxe-gitops`), check the site, and only then revert the API's commit there. Migration 002 stays in the database: its triggers fill `status` when the previous API writes a guest, so those writes do not fail on the new column; this does not make the new site work with the old API. The previous version sends no WhatsApp; queued messages wait. To cut the API off completely: after the site is back without `VITE_API_URL`, remove the API's files. The database stays.
 
-**After the wedding.** The database holds the names and phone numbers of the guests. Agree on a date with the couple. On that date, let them download the Excel file, then delete the database, its role and its backups, with Jodev's written approval.
+**After the wedding.** The database holds the names and phone numbers of the guests, and the text of the messages sent to them. Agree on a date with the couple. On that date, let them download the Excel file, then delete the database, its role and its backups, with Jodev's written approval, through `helonyxe-platform` (the playbook never deletes anything by itself, so ask how), and remove the NKUL key.
 
 ## When something fails
 
@@ -344,6 +388,7 @@ Then report to Jodev: which steps passed, where PostgreSQL runs, how the secret 
 | --- | --- |
 | Pod in `CreateContainerConfigError` | The Secret is missing, in another namespace, or a key has another name. Step 2. |
 | Pod in `ImagePullBackOff` | `imagePullSecrets` was not copied, or the digest is wrong. Steps 3 and 4. |
+| Messages stay "en attente" | `NKUL_API_KEY` is absent (the log says so at start) or wrong ("NKUL refuses the key"), or egress to `nkul.helonyxe.com` is blocked. |
 | `migrate` fails with `ECONNREFUSED` or a timeout | Wrong `DB_HOST`, firewall, NetworkPolicy or `listen_addresses`. Step 1. |
 | `migrate` fails with `no pg_hba.conf entry` | Add the line of step 1. If the message ends with `no encryption`, add `?sslmode=require` to `DATABASE_URL`. |
 | `migrate` fails with a certificate error | `DATABASE_URL` asks for `sslmode=verify-full` and the certificate is not signed by a known authority. Use `?sslmode=require` inside a private network. |

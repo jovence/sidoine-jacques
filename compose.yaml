@@ -15,6 +15,9 @@ x-api: &api
     COUPLE_PASSWORD: ${COUPLE_PASSWORD:-mot-de-passe-local}
     SESSION_SECRET: ${SESSION_SECRET:-for-your-computer-only-never-in-production}
     PUBLIC_ORIGIN: http://localhost:8080
+    # WhatsApp: empty keeps messages queued. A nk_test_ key sends nothing, a nk_live_ key really sends.
+    NKUL_API_KEY: ${NKUL_API_KEY:-}
+    NKUL_URL: ${NKUL_URL:-}
 
 services:
   gateway:

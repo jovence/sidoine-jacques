@@ -8,7 +8,7 @@ React 19, Vite, Motion. French and English.
 
 | File | What it holds |
 | --- | --- |
-| `src/content.js` | Every fact: times, venues, Mobile Money numbers, contacts, reply deadline, gallery, music. Mobile Money numbers left at `null` show as "à venir". |
+| `src/content.js` | Every fact: times, venues, Mobile Money numbers, contacts, reply deadline, gallery, music (`music`, `musicFrom`, `musicLoop`). Mobile Money numbers left at `null` show as "à venir". |
 | `src/i18n.js` | All texts, in both languages |
 | `src/sections.jsx` | The sections, in page order |
 | `src/chrome.jsx` | Opening cover, top bar, bottom navbar with the music button |
@@ -26,9 +26,24 @@ React 19, Vite, Motion. French and English.
 1. Fill in `src/content.js`.
 2. Put the API online: `docs/INFRASTRUCTURE.md` explains every step.
 3. In `index.html`, make the `og:image` address absolute so WhatsApp shows the preview.
-4. Replace `public/melodie.mp3` with the couple's song, if they hold the right to use it.
+4. The song is `public/melodie.m4a`; keep it only if the couple hold the right to use it. In `src/content.js`, `musicFrom` is the second where it starts and `musicLoop` the second it returns to when it ends. Add `?from=18` to the address to try another start.
+
+## Invitations
+
+A guest asks for an invitation on the site: the request is `pending`. The couple accept or decline it at `/maries/`, and the API tells the guest by WhatsApp. Accepted means every ceremony; nobody picks ceremonies, neither the guest nor the couple. A guest who answers "no" is `not_coming`. A guest the couple add themselves needs no approval. An accepted guest who later asks for more people is `pending` again.
+
+Messages go through [NKUL](https://nkul.helonyxe.com), one at a time, about every 5 seconds, with retries; a refused key (401, 403) is retried for ever, at most 15 minutes apart, and the messages show "en attente" until the key is corrected and the API restarted. The dashboard says a message was passed to WhatsApp; delivery to the phone is not tracked. Settings of the API:
+
+| Name | Value |
+| --- | --- |
+| `NKUL_API_KEY` | Secret. `nk_test_…` sends nothing, `nk_live_…` really sends. Without a key, messages stay queued and the API warns once at start. |
+| `NKUL_URL` | Optional, default `https://nkul.helonyxe.com/v1` |
+
+`docker compose up` passes both from your environment to the API.
 
 ## The API
+
+No request lists ceremonies. An answer from the site is `name`, `phone`, `attending`, `guests`, and optionally `message` and `lang`. `seen` is the guest's `updated_at` as the dashboard showed it: if the answer changed since, `accept`, `decline` and `PUT` answer 409. `expect` is the status the dashboard showed (`pending`, `accepted` or `declined`): if it is no longer that, `accept`, `decline` and `resend` answer 409. The overview totals are `answers`, `coming` and `people` (accepted only), `pending`, `pending_people`, `declined` and `absent`.
 
 | Route | Who | What |
 | --- | --- | --- |
@@ -37,8 +52,11 @@ React 19, Vite, Motion. French and English.
 | `PUT /api/messages/:id/reactions` | everyone | Adds or removes a reaction |
 | `POST /api/couple/login`, `POST /api/couple/logout` | the couple | Opens or closes the session (a cookie that lasts 30 days) |
 | `GET /api/couple/overview` | the couple | Totals, guests and messages |
+| `POST /api/couple/guests/:id/accept` | the couple | Accepts a request and queues the WhatsApp message. Body `{seen?, expect?}` |
+| `POST /api/couple/guests/:id/decline` | the couple | Declines. Body `{notify?, seen?, expect?}`; `notify: false` sends nothing |
+| `POST /api/couple/guests/:id/resend` | the couple | Queues the latest message again. Body `{expect?}` |
 | `POST /api/couple/guests`, `PUT`, `DELETE /api/couple/guests/:id`, `GET /api/couple/guests/:id/history` | the couple | The guest list |
-| `GET /api/couple/guests.xlsx` | the couple | The guest list as an Excel file |
+| `GET /api/couple/guests.xlsx` | the couple | The guest list as an Excel file: name, phone, status, coming, people, private message, last answer |
 | `PATCH`, `DELETE /api/couple/messages/:id` | the couple | Hides, shows or deletes a guestbook message |
 | `GET /api/health/live`, `GET /api/health/ready` | Kubernetes | Program running, database ready |
 

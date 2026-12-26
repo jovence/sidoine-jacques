@@ -5,6 +5,23 @@ export interface Config {
   publicOrigin: string;
   port: number;
   trustProxy: number;
+  /** WhatsApp sending. Without a key the messages stay queued. */
+  nkulUrl?: string;
+  nkulKey?: string;
+  /** Pause between two messages. Not a setting: the tests set 0 to send by hand. */
+  nkulEveryMs?: number;
+}
+
+export const NKUL_URL = 'https://nkul.helonyxe.com/v1';
+
+/** The key travels with every call, so plain http is only for a server on this computer. */
+function nkulUrl(): string {
+  const value = (process.env.NKUL_URL || NKUL_URL).replace(/\/+$/, '');
+  let address: URL | undefined;
+  try { address = new URL(value); } catch { /* reported below, without the value */ }
+  if (!address || !(address.protocol === 'https:' || (address.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(address.hostname))))
+    throw new Error('NKUL_URL must be an https address');
+  return value;
 }
 
 function need(name: string, min = 1): string {
@@ -40,6 +57,8 @@ export function readConfig(): Config {
     publicOrigin: origin,
     port: whole('PORT', 8080),
     trustProxy: whole('TRUST_PROXY', 1),
+    nkulUrl: nkulUrl(),
+    nkulKey: process.env.NKUL_API_KEY ?? '',
   };
 }
 
